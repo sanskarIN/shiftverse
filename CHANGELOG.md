@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — Controller support, portable progress and facility art (2026-11-29)
+
+- Add standard-mapping gamepad controls with analog deadzone, D-pad movement and edge-triggered jumping, reality switching, phase echo, pause and clue actions.
+- Add portable versioned JSON save export/import for transferring progress between itch.io, GitHub Pages and other origins without accounts or servers.
+- Validate backup size, schema, unlocked rooms, preferences, personal bests and campaign records before import; never replace existing progress without confirmation.
+- Expand procedural artwork: cached facility ribs and bays, reactor geometry, themed structural surfaces, glow pickups, laser feedback, animated exit portal and reality transition lines.
+- Respect reduced-motion and high-contrast preferences while retaining deterministic gameplay and the ten-room campaign.
+- Extend automation to 43 unit/regression tests, physical-controller simulation in Chromium, browser backup download/import/rejection flows and optional frame profiling.
+- Keep human project direction and AI-assisted implementation credits accurate, without introducing AI-specific GitHub labels.
+
 ## 0.4.0
 
 - Added room-specific narrative transmissions, a campaign completion record and an ending breakdown.

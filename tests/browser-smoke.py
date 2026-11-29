@@ -25,6 +25,22 @@ with sync_playwright() as p:
     assert page.locator('#reality').inner_text()=='INVERSE'
     page.keyboard.press('Escape');assert page.locator('#pause').is_visible()
     page.locator('#resumeBtn').click();assert not page.locator('#overlay').is_visible()
+    # An injected standard gamepad exercises real browser integration without hardware.
+    page.evaluate('''() => {
+      window.__fakePad = {connected:true,mapping:'standard',index:0,axes:[0,0],
+        buttons:Array.from({length:17},()=>({pressed:false}))};
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,
+        value:()=>[window.__fakePad]});
+    }''')
+    page.wait_for_timeout(100)
+    assert 'Controller connected' in page.locator('#controllerStatus').inner_text()
+    page.evaluate('window.__fakePad.buttons[5].pressed=true');page.wait_for_timeout(100)
+    assert page.locator('#reality').inner_text()=='CHRONO'
+    page.evaluate('window.__fakePad.buttons[5].pressed=false');page.wait_for_timeout(50)
+    page.evaluate('window.__fakePad.buttons[9].pressed=true');page.wait_for_timeout(100)
+    assert page.locator('#pause').is_visible()
+    page.evaluate('window.__fakePad.buttons[9].pressed=false');page.wait_for_timeout(50)
+    page.locator('#resumeBtn').click()
     page.keyboard.press('r');page.wait_for_timeout(100)
     assert page.locator('#fragments').inner_text().startswith('0 / 2')
     assert page.locator('#reality').inner_text()=='PRIME'

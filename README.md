@@ -18,6 +18,12 @@ Open `dist/index.html` from a build, or host it on a static web server. No backe
 
 Prime has normal gravity; Inverse reverses gravity and allows ceiling movement; Chrono has normal gravity and freezes machinery. Recover all reality-matched fragments to unlock the exit. Shift is blocked if the destination reality would overlap a solid wall. Local storage saves unlocked rooms, personal records (fewest faults, then shortest time), and settings where available. Optional solution clues (Show clue), direct reality selection buttons, separate music and sound toggles, high contrast, and reduced motion are available.
 
+## Controller and save portability (v0.5.0)
+
+A standard-mapping gamepad works alongside keyboard and on-screen touch controls. Use the left stick or D-pad to move, A / D-pad up to jump, LB and RB to switch realities backward and forward, B or X to anchor/recall a phase echo, Y/Back to toggle the clue, and Start to pause/resume (or continue from the menu). Controller input uses analog deadzones and edge-triggered actions; unsupported mappings and disconnected devices are safely ignored. Browser/embed permissions can prevent gamepad access; keyboard and touch remain available.
+
+The **Transfer your progress** section exports a small, versioned JSON save to the user's device. A backup can be imported on a different origin or browser, including between GitHub Pages and itch.io, because those sites cannot share local storage. Import verifies the schema, sizes, settings and personal records, then **asks before replacing** current progress. Invalid or rejected imports do not overwrite the saved game. There is no account, cloud synchronization, or gameplay telemetry.
+
 ## Build and test
 
 Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScript compilation followed by deterministic tests). `npm run build` produces a single-file `dist/index.html`. Serve the `dist` directory or upload its index as an HTML5 game. Optional desktop/mobile Chromium smoke test: install Python Playwright and run `python tests/browser-smoke.py` with a Chromium executable available (`CHROMIUM` environment variable, or Playwright-managed Chromium). `python tests/hosted-smoke.py` checks UI progression, preferences, and records using simulated storage by default. Set `SHIFTVERSE_TEST_URL` to a real served build to verify actual origin storage. CI runs both Chromium scripts, real-origin persistence, Firefox and WebKit desktop smoke tests, and creates an itch.io ZIP artifact. A live deployment remains to be verified.
@@ -25,13 +31,14 @@ Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScr
 ## Architecture
 
 - `src/engine.ts`: deterministic 120 Hz simulation, collision, moving machinery, level data, progression and save parsing.
-- `src/browser.ts`: Canvas 2D rendering, input, menu state, audio, local storage.
+- `src/browser.ts`: Canvas 2D rendering, input, menu state, audio, local storage, controller integration and backup UI.
+- `src/support.ts`: independent gamepad edge detection, save backup serialization and validation.
 - `index.html`: responsive UI and controls.
 - `tests/`: mechanics, ten zero-death solution routes, browser smoke coverage.
 
 This build uses TypeScript and native Canvas 2D/Web Audio, rather than Phaser/Vite, because the development environment could not fetch npm dependencies. There is no third-party runtime code. Node's built-in test runner replaces Vitest for this version.
 
-## Campaign (v0.4.0)
+## Campaign (v0.5.0)
 
 | Room | Focus |
 | --- | --- |
@@ -46,7 +53,7 @@ This build uses TypeScript and native Canvas 2D/Web Audio, rather than Phaser/Vi
 | 09 Echo Chamber | Anchor a stationary echo to open a gate |
 | 10 Beyond Reality | Combine ceiling echo, relay, scanner and jump |
 
-Phase echoes are stationary snapshots of the player position and reality. In rooms 9–10, press E while grounded on a matching pressure plate to hold the linked gate open. E recalls the echo; recall is blocked while overlapping a gate that would close. Death or restart clears the echo. Manual restarts count as faults. Relays remain active until a room restart or death. All fragments and relays must be collected/activated to unlock the exit. The best result per room prioritizes fewer deaths before time. The timer measures active simulation time, including failed attempts, but not paused time. Background ambience is synthesized at runtime and may be muted independently. Reduced motion disables bursts and flashes; high contrast reduces background clutter. The fixed internal canvas resolution stays 960×540 and background layers are cached to limit per-frame drawing work.
+Phase echoes are stationary snapshots of the player position and reality. In rooms 9–10, press E while grounded on a matching pressure plate to hold the linked gate open. E recalls the echo; recall is blocked while overlapping a gate that would close. Death or restart clears the echo. Manual restarts count as faults. Relays remain active until a room restart or death. All fragments and relays must be collected/activated to unlock the exit. The best result per room prioritizes fewer deaths before time. The timer measures active simulation time, including failed attempts, but not paused time. Background ambience is synthesized at runtime and may be muted independently. Reduced motion disables bursts and flashes; high contrast reduces background clutter. The fixed internal canvas resolution stays 960×540 and static environmental background layers are cached to limit per-frame drawing work. v0.5.0 enriches the original procedural facility art with background reactor geometry, additional depth and lighting, themed structural surfaces, brighter fragment pickup cues and a more distinctive active portal. Reduced-motion and high-contrast preferences are respected by these additions.
 
 Full campaign records are saved only when all ten rooms are completed in order in one run; individual room replays do not replace a full-campaign record. Room-specific story transmissions and a final room-by-room breakdown give context and feedback.
 
@@ -58,6 +65,6 @@ Enable GitHub Pages with GitHub Actions as the source; the supplied workflow bui
 
 Sanskar (sanskarIN) is the project creator and maintainer, responsible for the original project direction, game selection, development priorities and release decisions. The project is a human-directed, AI-assisted collaboration. No unverified manual coding or asset creation is claimed.
 
-ChatGPT assisted with game design, TypeScript implementation, level data, original procedural graphics and synthesized sound code, documentation, and automated tests. No external image or audio assets, model-generated raster artwork, or third-party music were used in this build. The procedural visuals and sound are generated by AI-assisted code. Human review, feedback and final submission remain necessary. Disclose AI use in the jam submission form.
+ChatGPT assisted with game design, TypeScript implementation, level data, original procedural graphics and synthesized sound code, documentation, and automated tests. No external image or audio assets, model-generated raster artwork, or third-party music were used in this build. The procedural visuals and sound are generated by AI-assisted code. Human review, feedback and final submission remain necessary. Project direction, selection, prioritization, decisions and other genuine human work are credited without claiming that all implementation is manual. Disclose AI use in the jam submission form.
 
 MIT license (see LICENSE).
