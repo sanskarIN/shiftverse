@@ -1,0 +1,36 @@
+"""Optional local smoke test: Python Playwright and Chromium required."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+root = Path(__file__).resolve().parents[1]
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None), args=['--no-sandbox'])
+    page = browser.new_page(viewport={'width':1280,'height':850})
+    errors=[]
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.set_content((root/'dist/index.html').read_text())
+    assert page.locator('#menu').is_visible()
+    page.locator('#startBtn').click()
+    assert not page.locator('#overlay').is_visible()
+    page.keyboard.down('d'); page.wait_for_timeout(560); page.keyboard.up('d'); page.wait_for_timeout(200)
+    assert page.locator('#fragments').inner_text().startswith('1 / 2'),page.locator('#fragments').inner_text()
+    page.keyboard.press('2',delay=80);page.wait_for_timeout(800)
+    assert page.locator('#reality').inner_text()=='INVERSE'
+    page.keyboard.press('Escape');assert page.locator('#pause').is_visible()
+    page.locator('#resumeBtn').click();assert not page.locator('#overlay').is_visible()
+    page.keyboard.press('r');page.wait_for_timeout(100)
+    assert page.locator('#fragments').inner_text().startswith('0 / 2')
+    assert page.locator('#reality').inner_text()=='PRIME'
+    page.locator('#muteBtn').click();assert page.locator('#muteBtn').inner_text()=='Sound off'
+    page.wait_for_timeout(100)
+    if os.environ.get('SCREENSHOT'):page.screenshot(path=os.environ['SCREENSHOT'])
+    mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
+    mobile.on('pageerror', lambda error: errors.append(str(error)))
+    mobile.set_content((root/'dist/index.html').read_text());mobile.locator('#startBtn').tap()
+    assert mobile.locator('[data-control="ShiftLeft"]').is_visible()
+    mobile.locator('[data-control="ShiftLeft"]').tap(); mobile.wait_for_timeout(100)
+    assert mobile.locator('#reality').inner_text()=='INVERSE'
+    assert not errors,errors
+    assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    print('Chromium desktop + mobile viewport smoke checks passed; no uncaught page errors.')
+    browser.close()
