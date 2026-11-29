@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Added room-specific narrative transmissions, a campaign completion record and an ending breakdown.
+- Fixed menu control states, restart notices and stale visual effects.
+- Clarified creator and AI-assistance credits without claiming unverified human work.
+- Added campaign validation and browser regression coverage.
+
 ## 0.3.0 — Phase echoes
 
 - Two new campaign rooms with cross-reality stationary echoes and pressure gates.
