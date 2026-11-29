@@ -78,12 +78,31 @@ namespace SV {
     }
   }
   export type RecordEntry={seconds:number;deaths:number;shifts:number};
-  export type Save={unlocked:number;muted:boolean;reduced:boolean;music:boolean;contrast:boolean;records:Record<string,RecordEntry>};
+  export type CampaignRecord=RecordEntry & {rooms:number};
+  export function campaignRecord(results:RoomResult[]):CampaignRecord|null {
+    if(results.length!==rooms.length)return null;
+    let seconds=0,deaths=0,shifts=0;
+    for(let i=0;i<results.length;i++){
+      const r=results[i];
+      if(r.level!==i||!Number.isFinite(r.seconds)||r.seconds<=0||!Number.isSafeInteger(r.deaths)||r.deaths<0||!Number.isSafeInteger(r.shifts)||r.shifts<0)return null;
+      seconds+=r.seconds;deaths+=r.deaths;shifts+=r.shifts;
+    }
+    if(seconds>1e7||!Number.isSafeInteger(deaths)||!Number.isSafeInteger(shifts))return null;
+    return {seconds,deaths,shifts,rooms:rooms.length};
+  }
+  export function recordCampaign(save:Save,results:RoomResult[]):boolean {
+    const record=campaignRecord(results),old=save.campaign;
+    if(!record||old&&(old.deaths<record.deaths||old.deaths===record.deaths&&old.seconds<=record.seconds))return false;
+    save.campaign=record;return true;
+  }
+  export type Save={campaign?:CampaignRecord;unlocked:number;muted:boolean;reduced:boolean;music:boolean;contrast:boolean;records:Record<string,RecordEntry>};
   export function parseSave(raw:string|null):Save {
     let d:any;try{d=JSON.parse(raw??'{}');}catch{d={};}
     const records:Save['records']={};
     for(let i=0;i<rooms.length;i++){const r=d?.records?.[i];if(r&&typeof r.seconds==='number'&&Number.isFinite(r.seconds)&&r.seconds>0&&r.seconds<=1e7&&Number.isSafeInteger(r.deaths)&&r.deaths>=0&&Number.isSafeInteger(r.shifts)&&r.shifts>=0)records[i]={seconds:r.seconds,deaths:r.deaths,shifts:r.shifts};}
-    return {unlocked:clamp(Number.isInteger(d?.unlocked)?d.unlocked:0,0,rooms.length-1),muted:d?.muted===true,reduced:d?.reduced===true,music:d?.music!==false,contrast:d?.contrast===true,records};
+    const c=d?.campaign;
+    const campaign=c&&c.rooms===rooms.length&&typeof c.seconds==='number'&&Number.isFinite(c.seconds)&&c.seconds>0&&c.seconds<=1e7&&Number.isSafeInteger(c.deaths)&&c.deaths>=0&&Number.isSafeInteger(c.shifts)&&c.shifts>=0?{seconds:c.seconds,deaths:c.deaths,shifts:c.shifts,rooms:c.rooms}:undefined;
+    return {campaign,unlocked:clamp(Number.isInteger(d?.unlocked)?d.unlocked:0,0,rooms.length-1),muted:d?.muted===true,reduced:d?.reduced===true,music:d?.music!==false,contrast:d?.contrast===true,records};
   }
   export function recordResult(save:Save,result:RoomResult){const {level,seconds,deaths,shifts}=result;const old=save.records[level];if(!old||deaths<old.deaths||(deaths===old.deaths&&seconds<old.seconds))save.records[level]={seconds,deaths,shifts};save.unlocked=Math.max(save.unlocked,Math.min(rooms.length-1,level+1));}
 }

@@ -32,6 +32,9 @@ with sync_playwright() as p:
             saved=page.evaluate("localStorage.getItem('shiftverse-v1')")
             page.close();page=new_page();load(saved)
     load()
+    assert page.locator('#pauseBtn').is_disabled()
+    assert page.locator('#hintBtn').is_disabled()
+    assert page.locator('#campaignBest').inner_text().startswith('Complete all ten rooms')
     assert page.locator('#levels button').count()==10
     assert page.locator('#levels button:disabled').count()==9
     page.locator('#startBtn').click()
@@ -49,6 +52,12 @@ with sync_playwright() as p:
     page.locator('[data-reality="0"]').click();advance(1200)
     move(1300)
     assert page.locator('#room').inner_text().startswith('02'),page.locator('#room').inner_text()
+    assert 'Engineering' in page.locator('#transmission').inner_text()
+    page.keyboard.press('Escape');advance(50)
+    assert page.locator('#hintBtn').is_disabled()
+    assert page.locator('[data-reality="1"]').is_disabled()
+    page.locator('#resumeBtn').click();advance(50)
+    assert page.locator('#hintBtn').is_enabled()
     saved=page.evaluate("JSON.parse(localStorage.getItem('shiftverse-v1'))")
     assert saved['unlocked']==1 and saved['records']['0']['deaths']==0,saved
     page.locator('#musicBtn').click();page.locator('#contrastBtn').click();page.locator('#motionBtn').click()
