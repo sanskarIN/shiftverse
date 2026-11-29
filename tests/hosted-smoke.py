@@ -93,13 +93,16 @@ with sync_playwright() as p:
     assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
     # Import must also be transactional when browser storage denies writes.
     page.evaluate('''() => {
-      window.__originalWrite=localStorage.setItem;
-      localStorage.setItem=()=>{throw new Error('Storage denied')};
+      window.__originalStorage=window.localStorage;
+      Object.defineProperty(window,'localStorage',{configurable:true,value:{
+        getItem:(key)=>window.__originalStorage.getItem(key),
+        setItem:()=>{throw new Error('Storage denied')}
+      }});
     }''')
     page.once('dialog',lambda dialog: dialog.accept())
     page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
     await_backup_status('storage is unavailable')
-    page.evaluate('localStorage.setItem=window.__originalWrite')
+    page.evaluate("Object.defineProperty(window,'localStorage',{configurable:true,value:window.__originalStorage})")
     assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
     page.once('dialog',lambda dialog: dialog.accept())
     page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
