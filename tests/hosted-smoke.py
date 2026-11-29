@@ -141,6 +141,8 @@ with sync_playwright() as p:
     if not page.locator('.backup').evaluate('(el)=>el.open'):
         page.locator('.backup summary').click()
     assert page.locator('#resetSaveBtn').is_visible()
+    assert page.locator('#resetSaveBtn').is_enabled()
+    assert page.locator('#importBtn').is_enabled()
     before_reset=page.evaluate("localStorage.getItem('shiftverse-v1')")
     page.once('dialog',lambda dialog: dialog.dismiss())
     page.locator('#resetSaveBtn').click()

@@ -16,7 +16,17 @@ with sync_playwright() as p:
     page.locator('#expandBtn').click()
     assert page.locator('body').evaluate('(node)=>node.classList.contains("expanded")')
     assert page.locator('#expandBtn').get_attribute('aria-pressed')=='true'
+    # Browser shortcuts (Find, Print) must not toggle game-only controls.
+    page.evaluate('''() => {
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',ctrlKey:true,bubbles:true}));
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',ctrlKey:true,bubbles:true}));
+    }''')
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='true'
+    assert not page.locator('#pause').is_visible()
     page.locator('#startBtn').click()
+    assert page.locator('#resetSaveBtn').is_disabled()
+    assert page.locator('#importBtn').is_disabled()
+    assert page.locator('#exportBtn').is_enabled()
     assert not page.locator('#overlay').is_visible()
     assert 'PRIME 1 fragment' in page.locator('#objectiveSummary').inner_text()
     page.keyboard.press('f')
