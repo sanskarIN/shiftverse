@@ -37,3 +37,32 @@ test('all campaign rooms can be completed in sequence',()=>{const g=new Game();f
 const {campaignRecord,recordCampaign}=sandbox.SV;
 test('full campaign record requires ordered valid completion of every room',()=>{const results=rooms.map((_,level)=>({level,seconds:10,deaths:0,shifts:3}));assert.equal(campaignRecord(results).seconds,100);assert.equal(campaignRecord(results.slice(1)),null);assert.equal(campaignRecord([...results].reverse()),null);assert.equal(campaignRecord([{...results[0],seconds:NaN},...results.slice(1)]),null);});
 test('campaign record prefers faults then time and persists without replay overwrite',()=>{const save=parseSave(null),results=rooms.map((_,level)=>({level,seconds:10,deaths:0,shifts:3}));assert.equal(recordCampaign(save,results),true);assert.equal(recordCampaign(save,results.slice(5)),false);assert.equal(recordCampaign(save,results.map(r=>({...r,seconds:5,deaths:1}))),false);assert.equal(recordCampaign(save,results.map(r=>({...r,seconds:9}))),true);assert.equal(parseSave(JSON.stringify(save)).campaign.seconds,90);assert.equal(parseSave('{"campaign":{"rooms":2,"seconds":9,"deaths":0,"shifts":0}}').campaign,undefined);});
+
+const {objectiveSummary}=sandbox.SV;
+test('objective summary identifies missing fragments by reality and the exit state',()=>{
+  const g=new Game();
+  assert.match(objectiveSummary(g),/PRIME 1 fragment/);
+  assert.match(objectiveSummary(g),/INVERSE 1 fragment/);
+  assert.doesNotMatch(objectiveSummary(g),/CHRONO/);
+  g.collected.add(0);
+  assert.doesNotMatch(objectiveSummary(g),/PRIME/);
+  g.collected.add(1);
+  assert.match(objectiveSummary(g),/EXIT portal/);
+});
+test('objective summary includes missing relays and clears when they are activated',()=>{
+  const g=new Game(5);
+  assert.match(objectiveSummary(g),/2 relays/);
+  g.room.relays.forEach(r=>g.relays.add(r.id));
+  assert.doesNotMatch(objectiveSummary(g),/relays/);
+  g.room.shards.forEach((_,i)=>g.collected.add(i));
+  assert.match(objectiveSummary(g),/EXIT portal/);
+});
+test('echo objective disappears when matching plate is held and returns after recall',()=>{
+  const g=new Game(8);
+  assert.match(objectiveSummary(g),/anchor an echo/);
+  go(g,270);g.toggleEcho();
+  assert.doesNotMatch(objectiveSummary(g),/anchor an echo/);
+  g.toggleEcho();
+  assert.match(objectiveSummary(g),/anchor an echo/);
+  assert.match(objectiveSummary(new Game(9)),/anchor an echo/);
+});

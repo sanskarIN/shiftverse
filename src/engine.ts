@@ -77,6 +77,21 @@ namespace SV {
       if(this.complete&&overlap(this.p,this.room.exit)){this.results.push({level:this.level,seconds:this.roomElapsed,deaths:this.roomDeaths,shifts:this.roomShifts});if(this.level===rooms.length-1){this.status='won';this.event='win';}else{this.load(this.level+1);this.event='next';}}
     }
   }
+  /** A succinct, non-spoiler list of outstanding room objectives. Kept in the
+   * pure engine so UI renderers and test tools agree on what is left to do. */
+  export function objectiveSummary(game: Game): string {
+    if (game.complete) return 'All objectives complete · reach the EXIT portal';
+    const pending = [0, 0, 0];
+    game.room.shards.forEach((item, i) => { if (!game.collected.has(i)) pending[item.reality]++; });
+    const words: string[] = [];
+    pending.forEach((count, i) => { if (count) words.push(`${names[i]} ${count} fragment${count===1?'':'s'}`); });
+    const relays = (game.room.relays??[]).filter(r => !game.relays.has(r.id));
+    if (relays.length) words.push(`${relays.length} relay${relays.length===1?'':'s'}`);
+    const needsEcho = (game.room.plates??[]).some(plate =>
+      (game.room.gates??[]).some(gate => gate.relay===plate.id && !game.gateOpen(gate)));
+    if (needsEcho) words.push('anchor an echo');
+    return 'Remaining · ' + words.join(' · ');
+  }
   export type RecordEntry={seconds:number;deaths:number;shifts:number};
   export type CampaignRecord=RecordEntry & {rooms:number};
   export function campaignRecord(results:RoomResult[]):CampaignRecord|null {

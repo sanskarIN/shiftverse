@@ -12,8 +12,26 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_content((root/'dist/index.html').read_text())
     assert page.locator('#menu').is_visible()
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
+    page.locator('#expandBtn').click()
+    assert page.locator('body').evaluate('(node)=>node.classList.contains("expanded")')
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='true'
+    # Browser shortcuts (Find, Print) must not toggle game-only controls.
+    page.evaluate('''() => {
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',ctrlKey:true,bubbles:true}));
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',ctrlKey:true,bubbles:true}));
+    }''')
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='true'
+    assert not page.locator('#pause').is_visible()
     page.locator('#startBtn').click()
+    assert page.locator('#resetSaveBtn').is_disabled()
+    assert page.locator('#importBtn').is_disabled()
+    assert page.locator('#exportBtn').is_enabled()
     assert not page.locator('#overlay').is_visible()
+    assert 'PRIME 1 fragment' in page.locator('#objectiveSummary').inner_text()
+    page.keyboard.press('f')
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
+    assert not page.locator('body').evaluate('(node)=>node.classList.contains("expanded")')
     assert page.locator('#hintBtn').get_attribute('aria-expanded')=='false'
     page.locator('#hintBtn').click()
     assert page.locator('#hintBtn').get_attribute('aria-expanded')=='true'
@@ -21,6 +39,8 @@ with sync_playwright() as p:
     page.locator('#hintBtn').click()
     page.keyboard.down('d'); page.wait_for_timeout(560); page.keyboard.up('d'); page.wait_for_timeout(200)
     assert page.locator('#fragments').inner_text().startswith('1 / 2'),page.locator('#fragments').inner_text()
+    assert 'INVERSE 1 fragment' in page.locator('#objectiveSummary').inner_text()
+    assert 'PRIME' not in page.locator('#objectiveSummary').inner_text()
     page.keyboard.press('2',delay=80);page.wait_for_timeout(800)
     assert page.locator('#reality').inner_text()=='INVERSE'
     page.keyboard.press('Escape');assert page.locator('#pause').is_visible()
