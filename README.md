@@ -4,7 +4,7 @@ A free, single-player 2D puzzle-platformer for GitHub Game Off 2026 (theme: SHIF
 
 ## Play
 
-Open `dist/index.html` from a build, or host it on a static web server. No backend, account, network assets, or runtime dependencies are required. The browser build is self-contained. On touch devices, use the on-screen controls.
+Open `dist/index.html` from a build, or host it on a static web server. No backend, account, network assets, or runtime dependencies are required. The browser build is self-contained. On touch devices, use the on-screen controls. The **Expand playfield** button or **F** key widens the canvas layout without requiring fullscreen permission. The objective summary lists remaining fragments by reality and outstanding relay/echo work.
 
 | Action | Keyboard |
 | --- | --- |
@@ -14,19 +14,24 @@ Open `dist/index.html` from a build, or host it on a static web server. No backe
 | Select reality | 1 Prime, 2 Inverse, 3 Chrono |
 | Anchor/recall phase echo (rooms 9–10) | E |
 | Restart room | R |
+| Expand playfield | F or Expand button |
 | Pause | Esc or P |
 
 Prime has normal gravity; Inverse reverses gravity and allows ceiling movement; Chrono has normal gravity and freezes machinery. Recover all reality-matched fragments to unlock the exit. Shift is blocked if the destination reality would overlap a solid wall. Local storage saves unlocked rooms, personal records (fewest faults, then shortest time), and settings where available. Optional solution clues (Show clue), direct reality selection buttons, separate music and sound toggles, high contrast, and reduced motion are available.
 
-## Controller and save portability (v0.5.0)
+## Controller and save portability (v0.5.0+)
 
 A standard-mapping gamepad works alongside keyboard and on-screen touch controls. Use the left stick or D-pad to move, A / D-pad up to jump, LB and RB to switch realities backward and forward, B or X to anchor/recall a phase echo, Y/Back to toggle the clue, and Start to pause/resume (or continue from the menu). Controller input uses analog deadzones and edge-triggered actions; unsupported mappings and disconnected devices are safely ignored. Browser/embed permissions can prevent gamepad access; keyboard and touch remain available.
 
-The **Transfer your progress** section exports a small, versioned JSON save to the user's device. A backup can be imported on a different origin or browser, including between GitHub Pages and itch.io, because those sites cannot share local storage. Import verifies the schema, sizes, settings and personal records, then **asks before replacing** current progress. Invalid or rejected imports do not overwrite the saved game. There is no account, cloud synchronization, or gameplay telemetry.
+The **Transfer your progress** section exports a small, versioned JSON save to the user's device. A backup can be imported on a different origin or browser, including between GitHub Pages and itch.io, because those sites cannot share local storage. Import verifies the schema, sizes, settings and personal records, then **asks before replacing** current progress. Invalid or rejected imports do not overwrite the saved game. There is no account, cloud synchronization, or gameplay telemetry. A separately confirmed **Start fresh** action resets progress and settings for new runs or jam playtesting; its storage write is transactional, and an exported backup is the only way to restore the old progress.
 
 ## Build and test
 
 Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScript compilation followed by deterministic tests). `npm run build` produces a single-file `dist/index.html`. Serve the `dist` directory or upload its index as an HTML5 game. Optional desktop/mobile Chromium smoke test: install Python Playwright and run `python tests/browser-smoke.py` with a Chromium executable available (`CHROMIUM` environment variable, or Playwright-managed Chromium). `python tests/hosted-smoke.py` checks UI progression, preferences, and records using simulated storage by default. Set `SHIFTVERSE_TEST_URL` to a real served build to verify actual origin storage. CI runs both Chromium scripts, real-origin persistence, Firefox and WebKit desktop smoke tests, and creates an itch.io ZIP artifact. A live deployment remains to be verified.
+
+## Documentation
+
+See the [docs directory](docs/README.md) for the player guide, architecture and room design, accessibility, contributing, testing, roadmap and release checklist.
 
 ## Architecture
 
@@ -38,7 +43,7 @@ Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScr
 
 This build uses TypeScript and native Canvas 2D/Web Audio, rather than Phaser/Vite, because the development environment could not fetch npm dependencies. There is no third-party runtime code. Node's built-in test runner replaces Vitest for this version.
 
-## Campaign (v0.5.0)
+## Campaign (v0.6.0)
 
 | Room | Focus |
 | --- | --- |

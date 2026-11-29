@@ -1,0 +1,41 @@
+# Releasing ShiftVerse
+
+This is a checklist for maintainers; it is not evidence that any individual release or competition submission is complete.
+
+## Release prerequisites
+
+- [ ] Confirm the planned commit is on `main` and the correct version is displayed in the build.
+- [ ] `npm run check` passes (compiler, physics and regression tests).
+- [ ] Browser UI checks pass in Chromium, Firefox and WebKit; inspect GitHub Actions, not only local results.
+- [ ] Real-origin save and backup round trip pass; cancel/reject paths preserve existing progress.
+- [ ] Human tester has completed the campaign without a guided walkthrough; review softlocks and unclear mechanics.
+- [ ] Keyboard, touch and controller paths remain usable; test contrast/reduced motion and a narrow mobile viewport.
+- [ ] Review the in-game credits and AI-assistance disclosure for factual accuracy.
+- [ ] Source licensing and third-party asset rights are documented. Original procedural audio/graphics need no third-party asset credits; newly added external material does.
+- [ ] Export `shiftverse-itch.zip` and confirm `index.html` is at the root of the ZIP.
+
+## GitHub Pages
+
+1. In repository Settings → Pages, select **GitHub Actions** as the source.
+2. Push/merge the verified commit to `main`.
+3. Confirm the `Build, test and deploy` workflow succeeded, including its `deploy` job.
+4. Open the public project URL and manually test the start menu, room 1, pause, settings, and progress after reload.
+5. Check the actual served version; a green pull request workflow alone is not deployment confirmation.
+
+## itch.io and Game Off
+
+1. Prepare a free, public HTML5 browser game page on the creator's itch.io account.
+2. Upload the CI-generated browser ZIP; enable **played in the browser**, and check that the game starts within the embed.
+3. Set an appropriate 16:9 viewport, screenshots, controls, short description, accessibility options, source link and MIT license.
+4. Use original game screenshots; do not present an illustration or mockup as actual gameplay.
+5. Disclose AI assistance **accurately** according to the event's requirements, while separately crediting the human creator's real direction, testing, design and release work.
+6. Submit the itch.io project to the **GitHub Game Off 2026** jam and verify the project appears as a submission. Publishing an itch.io page alone is not the same as joining/submitting to the jam.
+7. Test the public jam link in a signed-out browser and keep the final package/commit reference for reproducibility.
+
+## Time plan (India Standard Time)
+
+As discussed for this project, the displayed contest submission deadline was **December 2, 2026 at 03:07 IST** and the project's internal target is **December 1 at 21:00 IST**. Verify the live jam page's deadline and rules again before submission; never rely on this static document as the official time source. Reserve time for itch.io processing, testing the public embed, and correcting metadata or browser-permission problems.
+
+## Releasing without misrepresentation
+
+Use a GitHub commit or PR message describing changes and tests. Do not add unnecessary AI-specific labels, but do not remove or obscure accurate AI-assisted development disclosures. Do not announce a version as live until the source commit, public URL and actual browser package have been confirmed.

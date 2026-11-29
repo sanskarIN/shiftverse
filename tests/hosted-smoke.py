@@ -135,6 +135,40 @@ with sync_playwright() as p:
     assert page.locator('#fragments').inner_text().startswith('2 / 3'),page.locator('#fragments').inner_text()
     page.keyboard.press('e');advance(100)
     assert page.locator('#echoState').inner_text()=='Echo ready'
+    # Reset is only accessible from the menu; all three paths are transactional.
+    page.keyboard.press('Escape');advance(50)
+    page.locator('#menuBtn').click();advance(50)
+    if not page.locator('.backup').evaluate('(el)=>el.open'):
+        page.locator('.backup summary').click()
+    assert page.locator('#resetSaveBtn').is_visible()
+    before_reset=page.evaluate("localStorage.getItem('shiftverse-v1')")
+    page.once('dialog',lambda dialog: dialog.dismiss())
+    page.locator('#resetSaveBtn').click()
+    await_backup_status('Reset cancelled')
+    assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before_reset
+    # A refused browser storage write must preserve both saved and in-memory progress.
+    page.evaluate('''() => {
+      window.__originalStorage=window.localStorage;
+      Object.defineProperty(window,'localStorage',{configurable:true,value:{
+        getItem:(key)=>window.__originalStorage.getItem(key),
+        setItem:()=>{throw new Error('Storage denied')}
+      }});
+    }''')
+    page.once('dialog',lambda dialog: dialog.accept())
+    page.locator('#resetSaveBtn').click()
+    await_backup_status('storage is unavailable')
+    page.evaluate("Object.defineProperty(window,'localStorage',{configurable:true,value:window.__originalStorage})")
+    assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before_reset
+    assert page.locator('#levels button:disabled').count()==0
+    page.once('dialog',lambda dialog: dialog.accept())
+    page.locator('#resetSaveBtn').click()
+    await_backup_status('Progress reset')
+    assert page.locator('#levels button:disabled').count()==9
+    assert page.locator('#campaignBest').inner_text().startswith('Complete all ten rooms')
+    reset_save=json.loads(page.evaluate("localStorage.getItem('shiftverse-v1')"))
+    assert reset_save['unlocked']==0 and reset_save['records']=={}
+    reload();advance(100)
+    assert page.locator('#levels button:disabled').count()==9
     assert not errors,errors
     print('Browser integration passed ('+('real origin' if url else 'simulated storage')+'): room completion, records, settings, direct selection, relay, progress, reset and phase echo.')
     browser.close()

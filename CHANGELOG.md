@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0 — Player clarity, fresh-start safety and documentation (2026-11-29)
+
+- Add phase-aware remaining-objectives summary so players can identify missing fragments, relays and phase-echo plate work without opening a full spoiler hint.
+- Add a confirmed, transactional **Start fresh** reset for playtesting or intentional new campaigns; a storage write failure preserves existing progress.
+- Add an expanded playfield mode (button/F key) designed for browser and embedded environments without requiring fullscreen permission.
+- Expand accessibility text presentation and focused regression coverage for phase objectives, save reset and responsive playfield toggles.
+- Add a maintained `docs/` directory with player, architecture, puzzle design, testing, accessibility, contributor and release guidance.
+
+
+## 0.5.0 — Controller support, portable progress and facility art (2026-11-29)
+
+- Add standard-mapping gamepad controls with analog deadzone, D-pad movement and edge-triggered jumping, reality switching, phase echo, pause and clue actions.
+- Add portable versioned JSON save export/import for transferring progress between itch.io, GitHub Pages and other origins without accounts or servers.
+- Validate backup size, schema, unlocked rooms, preferences, personal bests and campaign records before import; never replace existing progress without confirmation.
+- Expand procedural artwork: cached facility ribs and bays, reactor geometry, themed structural surfaces, glow pickups, laser feedback, animated exit portal and reality transition lines.
+- Respect reduced-motion and high-contrast preferences while retaining deterministic gameplay and the ten-room campaign.
+- Extend automation to 43 unit/regression tests, physical-controller simulation in Chromium, browser backup download/import/rejection flows and optional frame profiling.
+- Keep human project direction and AI-assisted implementation credits accurate, without introducing AI-specific GitHub labels.
+
 ## 0.4.0
 
 - Added room-specific narrative transmissions, a campaign completion record and an ending breakdown.

@@ -26,7 +26,7 @@ namespace SV {
   const store=():boolean=>{try{localStorage.setItem('shiftverse-v1',JSON.stringify(save));return true;}catch{return false;}};
   let game=new Game(), mode:'menu'|'play'|'pause'|'win'='menu', last=0, accumulator=0, audio:AudioContext|undefined, flash=0, notice='', noticeTime=0;
   let selected:Reality|undefined, pendingJump=false, pendingShift=false, pendingEcho=false, lastReality=-1, lastCollected=-1, lastLevel=-1, lastRelays=-1, lastSecond=-1;
-  let hintOpen=false;
+  let hintOpen=false, expanded=false;
   const objectives=['Recover the two fragments and reach the exit.','Collect three fragments while avoiding the scanner.','Find a path across the broken facility.','Reach fragments behind reality-exclusive barriers.','Restore four fragments and pass the scanner.','Synchronize both relays and collect the fragments.','Activate the relay on the suspended island.','Open the final seals and cross the conduit.','Use a phase echo to unlock the pressure gate.','Restore the signal and escape the facility.'];
   const transmissions=[
     '01 · Control: Technician, do you copy? The experiment split the facility into three versions.',
@@ -61,7 +61,10 @@ namespace SV {
   function levels(){const root=$('levels');root.replaceChildren();rooms.forEach((r,i)=>{const b=document.createElement('button');b.textContent=`${i+1} · ${r.name.split(' / ')[1]}`;const rec=save.records[i];if(rec){const detail=document.createElement('span');detail.className='record';detail.textContent=`${formatTime(rec.seconds)} · ${rec.deaths} faults`;b.append(detail);}b.disabled=i>save.unlocked;b.onclick=()=>start(i);root.append(b);});}
   function pause(){if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');}
   function restart(){if(mode==='play'||mode==='pause'){game.restart();hintOpen=false;renderHint();notice='Room restarted.';noticeTime=1.2;particles.length=0;flash=0;accumulator=0;setMode('play');}}
-  window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.activeElement instanceof HTMLButtonElement)return;if(controls.includes(e.code)&&mode==='play')e.preventDefault();if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP'){pause();return;}if(e.code==='KeyR'){restart();return;}if(mode!=='play')return;keys.add(e.code);if(['ArrowUp','KeyW','Space'].includes(e.code))pendingJump=true;if(['ShiftLeft','ShiftRight'].includes(e.code))pendingShift=true;if(e.code==='KeyE')pendingEcho=true;if(/^Digit[123]$/.test(e.code))selected=(Number(e.code.slice(-1))-1) as Reality;});
+  /** Expand the stage without requiring fullscreen permission inside an itch.io iframe. */
+  function toggleExpanded(){expanded=!expanded;document.body.classList.toggle('expanded',expanded);$('expandBtn').textContent=expanded?'Standard view':'Expand playfield';$('expandBtn').setAttribute('aria-pressed',String(expanded));}
+  $('expandBtn').onclick=toggleExpanded;
+  window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.activeElement instanceof HTMLButtonElement)return;if(controls.includes(e.code)&&mode==='play')e.preventDefault();if(e.repeat)return;if(e.code==='KeyF'&&!(e.target instanceof HTMLInputElement)){e.preventDefault();toggleExpanded();return;}if(e.code==='Escape'||e.code==='KeyP'){pause();return;}if(e.code==='KeyR'){restart();return;}if(mode!=='play')return;keys.add(e.code);if(['ArrowUp','KeyW','Space'].includes(e.code))pendingJump=true;if(['ShiftLeft','ShiftRight'].includes(e.code))pendingShift=true;if(e.code==='KeyE')pendingEcho=true;if(/^Digit[123]$/.test(e.code))selected=(Number(e.code.slice(-1))-1) as Reality;});
   window.addEventListener('keyup',e=>{keys.delete(e.code);});window.addEventListener('blur',()=>{if(mode==='play')pause();else clearInput();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause();});
   const has=(...k:string[])=>k.some(x=>keys.has(x)||touch.has(x));
   document.querySelectorAll<HTMLButtonElement>('[data-control]').forEach(b=>{const k=b.dataset.control!;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch.add(k);if(k==='Space')pendingJump=true;if(k==='ShiftLeft')pendingShift=true;if(k==='KeyE')pendingEcho=true;b.classList.add('held');});const up=()=>{touch.delete(k);b.classList.remove('held');};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);});
@@ -86,6 +89,23 @@ namespace SV {
   };
   const fileInput=$('importFile') as HTMLInputElement;
   $('importBtn').onclick=()=>fileInput.click();
+  $('resetSaveBtn').onclick=()=>{
+    if(mode!=='menu')return;
+    if(!window.confirm('Erase all unlocked rooms, personal records, campaign best and settings? This cannot be undone without a backup.')){
+      backupMessage('Reset cancelled; existing progress was kept.',true);return;
+    }
+    const previous=save;
+    const fresh=parseSave(null);
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)fresh.reduced=true;
+    save=fresh;
+    if(!store()){
+      save=previous;
+      backupMessage('Browser storage is unavailable. Your previous progress was kept.',false);return;
+    }
+    game=new Game();lastLevel=-1;lastReality=-1;lastCollected=-1;lastRelays=-1;lastSecond=-1;
+    preferences();backdropKey='';setMode('menu');
+    backupMessage('Progress reset. Room 1 is ready; other rooms are locked again.',true);
+  };
   fileInput.onchange=async()=>{
     const file=fileInput.files?.[0];fileInput.value='';
     if(!file)return;
@@ -268,7 +288,7 @@ namespace SV {
       ctx.restore();
     }
   }
-  function hud(){if(lastReality!==game.reality){$('reality').textContent=names[game.reality];$('reality').style.color=colors[game.reality];document.documentElement.style.setProperty('--accent',colors[game.reality]);lastReality=game.reality;document.querySelectorAll<HTMLButtonElement>('[data-reality]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.reality)===game.reality)));}if(lastCollected!==game.collected.size||lastLevel!==game.level||lastRelays!==game.relays.size){$('fragments').textContent=`${game.collected.size} / ${game.room.shards.length} fragments`;$('room').textContent=game.room.name;if(lastLevel!==game.level){hintOpen=false;renderHint();$('transmission').textContent=transmissions[game.level];}lastCollected=game.collected.size;lastLevel=game.level;lastRelays=game.relays.size;const total=game.room.relays?.length??0;$('relays').hidden=!total;$('relays').textContent=`${game.relays.size} / ${total} relays`;const progress=Math.round(100*(game.collected.size+game.relays.size)/(game.room.shards.length+total));$('progressFill').style.width=`${progress}%`;$('progressFill').parentElement!.setAttribute('aria-valuenow',String(progress));}const sec=Math.floor(game.roomElapsed);if(sec!==lastSecond){$('timer').textContent=formatTime(sec);lastSecond=sec;}const message=noticeTime>0?notice:'';if($('notice').textContent!==message)$('notice').textContent=message;const echo=$('echoState'),hasPlate=!!game.room.plates?.length,echoText=game.echo?'Echo anchored':'Echo ready';if(echo.hidden===hasPlate)echo.hidden=!hasPlate;if(echo.textContent!==echoText)echo.textContent=echoText;if($('echoTouch').hidden===hasPlate)$('echoTouch').hidden=!hasPlate;}
+  function hud(){const objectives=objectiveSummary(game);if($('objectiveSummary').textContent!==objectives)$('objectiveSummary').textContent=objectives;if(lastReality!==game.reality){$('reality').textContent=names[game.reality];$('reality').style.color=colors[game.reality];document.documentElement.style.setProperty('--accent',colors[game.reality]);lastReality=game.reality;document.querySelectorAll<HTMLButtonElement>('[data-reality]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.reality)===game.reality)));}if(lastCollected!==game.collected.size||lastLevel!==game.level||lastRelays!==game.relays.size){$('fragments').textContent=`${game.collected.size} / ${game.room.shards.length} fragments`;$('room').textContent=game.room.name;if(lastLevel!==game.level){hintOpen=false;renderHint();$('transmission').textContent=transmissions[game.level];}lastCollected=game.collected.size;lastLevel=game.level;lastRelays=game.relays.size;const total=game.room.relays?.length??0;$('relays').hidden=!total;$('relays').textContent=`${game.relays.size} / ${total} relays`;const progress=Math.round(100*(game.collected.size+game.relays.size)/(game.room.shards.length+total));$('progressFill').style.width=`${progress}%`;$('progressFill').parentElement!.setAttribute('aria-valuenow',String(progress));}const sec=Math.floor(game.roomElapsed);if(sec!==lastSecond){$('timer').textContent=formatTime(sec);lastSecond=sec;}const message=noticeTime>0?notice:'';if($('notice').textContent!==message)$('notice').textContent=message;const echo=$('echoState'),hasPlate=!!game.room.plates?.length,echoText=game.echo?'Echo anchored':'Echo ready';if(echo.hidden===hasPlate)echo.hidden=!hasPlate;if(echo.textContent!==echoText)echo.textContent=echoText;if($('echoTouch').hidden===hasPlate)$('echoTouch').hidden=!hasPlate;}
   function frame(t:number){
     pad=readController();
     if(pad.pause){
