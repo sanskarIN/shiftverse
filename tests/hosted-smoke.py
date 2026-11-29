@@ -4,6 +4,7 @@ Requires Playwright and Chromium, like browser-smoke.py.
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
+import json
 
 root = Path(__file__).resolve().parents[1]
 url = os.environ.get('SHIFTVERSE_TEST_URL')
@@ -11,7 +12,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None), args=['--no-sandbox'])
     errors=[]
     def new_page():
-        page=browser.new_page(viewport={'width':1280,'height':900})
+        page=browser.new_page(viewport={'width':1280,'height':900}, accept_downloads=True)
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.clock.install()
         return page
@@ -21,7 +22,6 @@ with sync_playwright() as p:
         if url:
             page.goto(url)
         else:
-            import json
             data=json.dumps(saved)
             adapter=f"<script>Object.defineProperty(window,'localStorage',{{configurable:true,value:{{value:{data},getItem(){{return this.value}},setItem(k,v){{this.value=v}}}}}})</script>"
             page.set_content(html.replace('<head>','<head>'+adapter,1))
@@ -67,6 +67,34 @@ with sync_playwright() as p:
     assert page.locator('#motionBtn').inner_text()=='Motion reduced'
     assert page.locator('#levels button:disabled').count()==8
     assert page.locator('#levels button').first.locator('.record').count()==1
+    # Back up the user's progress, then verify rejecting an invalid restore is non-destructive.
+    page.locator('.backup summary').click()
+    with page.expect_download() as info:
+        page.locator('#exportBtn').click()
+    download=info.value
+    assert download.suggested_filename=='shiftverse-progress.json'
+    raw=Path(download.path()).read_text()
+    exported=json.loads(raw)
+    assert exported['format']=='shiftverse-save' and exported['schema']==1
+    assert exported['data']['unlocked']==1 and exported['data']['music'] is False
+    before=page.evaluate("localStorage.getItem('shiftverse-v1')")
+    page.locator('#importFile').set_input_files({'name':'broken.json','mimeType':'application/json','buffer':b'{broken'})
+    assert 'not valid JSON' in page.locator('#backupStatus').inner_text()
+    assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
+    # Valid backup requires explicit confirmation. A cancellation is not a mutation.
+    modified=json.loads(raw)
+    modified['data']['unlocked']=3
+    payload=json.dumps(modified).encode()
+    page.once('dialog',lambda dialog: dialog.dismiss())
+    page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
+    assert 'Import cancelled' in page.locator('#backupStatus').inner_text()
+    assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
+    page.once('dialog',lambda dialog: dialog.accept())
+    page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
+    assert 'imported successfully' in page.locator('#backupStatus').inner_text()
+    assert json.loads(page.evaluate("localStorage.getItem('shiftverse-v1')"))['unlocked']==3
+    reload();advance(100)
+    assert page.locator('#levels button:disabled').count()==6
     # Preview unlocked relay room to verify the complete UI plumbing.
     page.evaluate("localStorage.setItem('shiftverse-v1',JSON.stringify({...JSON.parse(localStorage.getItem('shiftverse-v1')),unlocked:7}))")
     reload();advance(100)
