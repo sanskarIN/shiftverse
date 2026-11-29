@@ -25,6 +25,8 @@ with sync_playwright() as p:
             data=json.dumps(saved)
             adapter=f"<script>Object.defineProperty(window,'localStorage',{{configurable:true,value:{{value:{data},getItem(){{return this.value}},setItem(k,v){{this.value=v}}}}}})</script>"
             page.set_content(html.replace('<head>','<head>'+adapter,1))
+    def await_backup_status(fragment):
+        page.wait_for_function('(expected) => document.querySelector("#backupStatus").textContent.includes(expected)',arg=fragment,timeout=8000)
     def reload():
         global page
         if url: page.reload()
@@ -79,7 +81,7 @@ with sync_playwright() as p:
     assert exported['data']['unlocked']==1 and exported['data']['music'] is False
     before=page.evaluate("localStorage.getItem('shiftverse-v1')")
     page.locator('#importFile').set_input_files({'name':'broken.json','mimeType':'application/json','buffer':b'{broken'})
-    assert 'not valid JSON' in page.locator('#backupStatus').inner_text()
+    await_backup_status('not valid JSON')
     assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
     # Valid backup requires explicit confirmation. A cancellation is not a mutation.
     modified=json.loads(raw)
@@ -87,11 +89,24 @@ with sync_playwright() as p:
     payload=json.dumps(modified).encode()
     page.once('dialog',lambda dialog: dialog.dismiss())
     page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
-    assert 'Import cancelled' in page.locator('#backupStatus').inner_text()
+    await_backup_status('Import cancelled')
+    assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
+    # Import must also be transactional when browser storage denies writes.
+    page.evaluate('''() => {
+      window.__originalStorage=window.localStorage;
+      Object.defineProperty(window,'localStorage',{configurable:true,value:{
+        getItem:(key)=>window.__originalStorage.getItem(key),
+        setItem:()=>{throw new Error('Storage denied')}
+      }});
+    }''')
+    page.once('dialog',lambda dialog: dialog.accept())
+    page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
+    await_backup_status('storage is unavailable')
+    page.evaluate("Object.defineProperty(window,'localStorage',{configurable:true,value:window.__originalStorage})")
     assert page.evaluate("localStorage.getItem('shiftverse-v1')")==before
     page.once('dialog',lambda dialog: dialog.accept())
     page.locator('#importFile').set_input_files({'name':'progress.json','mimeType':'application/json','buffer':payload})
-    assert 'imported successfully' in page.locator('#backupStatus').inner_text()
+    await_backup_status('imported successfully')
     assert json.loads(page.evaluate("localStorage.getItem('shiftverse-v1')"))['unlocked']==3
     reload();advance(100)
     assert page.locator('#levels button:disabled').count()==6
