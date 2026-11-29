@@ -23,7 +23,7 @@ namespace SV {
     return result;
   }
   let save=parseSave(null);try{save=parseSave(localStorage.getItem('shiftverse-v1'));}catch{}
-  const store=()=>{try{localStorage.setItem('shiftverse-v1',JSON.stringify(save));}catch{}};
+  const store=():boolean=>{try{localStorage.setItem('shiftverse-v1',JSON.stringify(save));return true;}catch{return false;}};
   let game=new Game(), mode:'menu'|'play'|'pause'|'win'='menu', last=0, accumulator=0, audio:AudioContext|undefined, flash=0, notice='', noticeTime=0;
   let selected:Reality|undefined, pendingJump=false, pendingShift=false, pendingEcho=false, lastReality=-1, lastCollected=-1, lastLevel=-1, lastRelays=-1, lastSecond=-1;
   let hintOpen=false;
@@ -95,7 +95,14 @@ namespace SV {
       if(!window.confirm('Replace current ShiftVerse progress and settings with this backup?')) {
         backupMessage('Import cancelled; existing progress was kept.',true);return;
       }
-      save=candidate;store();preferences();backdropKey='';
+      const previous=save;
+      save=candidate;
+      if(!store()){
+        save=previous;
+        backupMessage('Browser storage is unavailable. Your previous progress was kept; try exporting a backup instead.',false);
+        return;
+      }
+      preferences();backdropKey='';
       setMode('menu');
       backupMessage('Progress imported successfully. Select a room to continue.',true);
     } catch(error) {
