@@ -25,13 +25,49 @@ jobs:
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser-smoke.py && python tests/hosted-smoke.py
+      - name: Verify real-origin persistence
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist > /tmp/shiftverse-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for i in {1..30}; do curl --fail --silent http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
+          SHIFTVERSE_TEST_URL=http://127.0.0.1:8765/ python tests/hosted-smoke.py
+      - name: Package itch.io browser build
+        run: |
+          python -c "from zipfile import ZipFile, ZIP_DEFLATED; z=ZipFile('shiftverse-itch.zip','w',ZIP_DEFLATED); z.write('dist/index.html','index.html'); z.close()"
+          python -m zipfile -t shiftverse-itch.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiftverse-itch-html5
+          path: shiftverse-itch.zip
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: dist
+  browser-compatibility:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: python tests/browser-smoke.py
+        env:
+          BROWSER: ${{ matrix.browser }}
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, browser-compatibility]
     runs-on: ubuntu-latest
     permissions:
       pages: write

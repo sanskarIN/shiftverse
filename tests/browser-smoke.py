@@ -4,7 +4,9 @@ from playwright.sync_api import sync_playwright
 import os
 root = Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None), args=['--no-sandbox'])
+    engine=os.environ.get('BROWSER','chromium')
+    options={'executable_path':os.environ.get('CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None),'args':['--no-sandbox']} if engine=='chromium' else {}
+    browser=getattr(p,engine).launch(**options)
     page = browser.new_page(viewport={'width':1280,'height':850})
     errors=[]
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -12,6 +14,11 @@ with sync_playwright() as p:
     assert page.locator('#menu').is_visible()
     page.locator('#startBtn').click()
     assert not page.locator('#overlay').is_visible()
+    assert page.locator('#hintBtn').get_attribute('aria-expanded')=='false'
+    page.locator('#hintBtn').click()
+    assert page.locator('#hintBtn').get_attribute('aria-expanded')=='true'
+    assert 'cyan fragment' in page.locator('#hint').inner_text()
+    page.locator('#hintBtn').click()
     page.keyboard.down('d'); page.wait_for_timeout(560); page.keyboard.up('d'); page.wait_for_timeout(200)
     assert page.locator('#fragments').inner_text().startswith('1 / 2'),page.locator('#fragments').inner_text()
     page.keyboard.press('2',delay=80);page.wait_for_timeout(800)
@@ -24,6 +31,11 @@ with sync_playwright() as p:
     page.locator('#muteBtn').click();assert page.locator('#muteBtn').inner_text()=='Sound off'
     page.wait_for_timeout(100)
     if os.environ.get('SCREENSHOT'):page.screenshot(path=os.environ['SCREENSHOT'])
+    if engine!='chromium':
+        assert not errors,errors
+        print(f'{engine} desktop smoke checks passed; no uncaught page errors.')
+        browser.close()
+        raise SystemExit(0)
     mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
     mobile.on('pageerror', lambda error: errors.append(str(error)))
     mobile.set_content((root/'dist/index.html').read_text());mobile.locator('#startBtn').tap()

@@ -84,5 +84,5 @@ with sync_playwright() as p:
     page.keyboard.press('e');advance(100)
     assert page.locator('#echoState').inner_text()=='Echo ready'
     assert not errors,errors
-    print('Browser integration passed ('+('real origin' if url else 'simulated storage')+'): room completion, records, settings, direct selection, relay, progress, reset.')
+    print('Browser integration passed ('+('real origin' if url else 'simulated storage')+'): room completion, records, settings, direct selection, relay, progress, reset and phase echo.')
     browser.close()

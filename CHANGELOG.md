@@ -4,6 +4,7 @@
 
 - Two new campaign rooms with cross-reality stationary echoes and pressure gates.
 - Grounded-only echo anchors, safe recall, reset handling, keyboard and touch support.
+- Optional solution clues, cross-browser CI, real-origin persistence checks and itch.io artifact packaging.
 - Animated technician sprite, improved small-screen menu layout, reduced redundant HUD updates, manual restart fault accounting.
 - Thirty automated tests, including a continuous zero-death campaign, 40,000 randomized simulation steps and browser echo interaction.
 - Hosted-origin storage and real-device playtesting remain pending. AI assistance remains documented.
