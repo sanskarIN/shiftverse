@@ -1,0 +1,59 @@
+# ShiftVerse — Beyond Reality
+
+A free, single-player 2D puzzle-platformer for GitHub Game Off 2026 (theme: SHIFT). Escape a fractured research facility by shifting between three parallel realities. Ten rooms progressively combine gravity inversion, frozen machinery, reality-exclusive walls, fragments, and reality-locked relays linked to security gates, and phase echoes that hold pressure plates across realities.
+
+## Play
+
+Open `dist/index.html` from a build, or host it on a static web server. No backend, account, network assets, or runtime dependencies are required. The browser build is self-contained. On touch devices, use the on-screen controls.
+
+| Action | Keyboard |
+| --- | --- |
+| Move | A/D or left/right arrows |
+| Jump | W, up arrow, or Space |
+| Cycle reality | Shift |
+| Select reality | 1 Prime, 2 Inverse, 3 Chrono |
+| Anchor/recall phase echo (rooms 9–10) | E |
+| Restart room | R |
+| Pause | Esc or P |
+
+Prime has normal gravity; Inverse reverses gravity and allows ceiling movement; Chrono has normal gravity and freezes machinery. Recover all reality-matched fragments to unlock the exit. Shift is blocked if the destination reality would overlap a solid wall. Local storage saves unlocked rooms, personal records (fewest faults, then shortest time), and settings where available. Optional solution clues (Show clue), direct reality selection buttons, separate music and sound toggles, high contrast, and reduced motion are available.
+
+## Build and test
+
+Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScript compilation followed by deterministic tests). `npm run build` produces a single-file `dist/index.html`. Serve the `dist` directory or upload its index as an HTML5 game. Optional desktop/mobile Chromium smoke test: install Python Playwright and run `python tests/browser-smoke.py` with a Chromium executable available (`CHROMIUM` environment variable, or Playwright-managed Chromium). `python tests/hosted-smoke.py` checks UI progression, preferences, and records using simulated storage by default. Set `SHIFTVERSE_TEST_URL` to a real served build to verify actual origin storage. CI runs both Chromium scripts, real-origin persistence, Firefox and WebKit desktop smoke tests, and creates an itch.io ZIP artifact. A live deployment remains to be verified.
+
+## Architecture
+
+- `src/engine.ts`: deterministic 120 Hz simulation, collision, moving machinery, level data, progression and save parsing.
+- `src/browser.ts`: Canvas 2D rendering, input, menu state, audio, local storage.
+- `index.html`: responsive UI and controls.
+- `tests/`: mechanics, ten zero-death solution routes, browser smoke coverage.
+
+This build uses TypeScript and native Canvas 2D/Web Audio, rather than Phaser/Vite, because the development environment could not fetch npm dependencies. There is no third-party runtime code. Node's built-in test runner replaces Vitest for this version.
+
+## Campaign (v0.3.0)
+
+| Room | Focus |
+| --- | --- |
+| 01 Awakening | First reality shift |
+| 02 Clockwork | Freeze moving laser scanners |
+| 03 Fracture | Traverse a broken floor |
+| 04 Paradox | Reality-exclusive walls |
+| 05 Threshold | Combine mechanics |
+| 06 Signal Relay | Reality-matched relays and linked seals |
+| 07 Temporal Bridge | Islands, horizontal shuttle and relay |
+| 08 Last Seal | Combined relay and scanner puzzle |
+| 09 Echo Chamber | Anchor a stationary echo to open a gate |
+| 10 Beyond Reality | Combine ceiling echo, relay, scanner and jump |
+
+Phase echoes are stationary snapshots of the player position and reality. In rooms 9–10, press E while grounded on a matching pressure plate to hold the linked gate open. E recalls the echo; recall is blocked while overlapping a gate that would close. Death or restart clears the echo. Manual restarts count as faults. Relays remain active until a room restart or death. All fragments and relays must be collected/activated to unlock the exit. The best result per room prioritizes fewer deaths before time. The timer measures active simulation time, including failed attempts, but not paused time. Background ambience is synthesized at runtime and may be muted independently. Reduced motion disables bursts and flashes; high contrast reduces background clutter. The fixed internal canvas resolution stays 960×540 and background layers are cached to limit per-frame drawing work.
+
+## Publishing
+
+Enable GitHub Pages with GitHub Actions as the source; the supplied workflow builds, tests and deploys `dist`. On itch.io, create a free HTML game, upload a ZIP containing `index.html` at its root, mark it as playable in the browser, add the public source repository URL and submit to Game Off 2026. Do not mark this preview as final until human playtesting and hosted checks are complete.
+
+## AI assistance and assets
+
+ChatGPT assisted with game design, TypeScript implementation, level data, original procedural graphics and synthesized sound code, documentation, and automated tests. No external image or audio assets, model-generated raster artwork, or third-party music were used in this build. The procedural visuals and sound are generated by AI-assisted code. Human review, feedback and final submission remain necessary. Disclose AI use in the jam submission form.
+
+MIT license (see LICENSE).

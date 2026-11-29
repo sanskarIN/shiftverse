@@ -1,0 +1,88 @@
+"""Browser integration with a simulated storage adapter (default), or a real HTTP origin.
+Requires Playwright and Chromium, like browser-smoke.py.
+"""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+
+root = Path(__file__).resolve().parents[1]
+url = os.environ.get('SHIFTVERSE_TEST_URL')
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None), args=['--no-sandbox'])
+    errors=[]
+    def new_page():
+        page=browser.new_page(viewport={'width':1280,'height':900})
+        page.on('pageerror',lambda error:errors.append(str(error)))
+        page.clock.install()
+        return page
+    page=new_page()
+    html=(root/'dist/index.html').read_text()
+    def load(saved=None):
+        if url:
+            page.goto(url)
+        else:
+            import json
+            data=json.dumps(saved)
+            adapter=f"<script>Object.defineProperty(window,'localStorage',{{configurable:true,value:{{value:{data},getItem(){{return this.value}},setItem(k,v){{this.value=v}}}}}})</script>"
+            page.set_content(html.replace('<head>','<head>'+adapter,1))
+    def reload():
+        global page
+        if url: page.reload()
+        else:
+            saved=page.evaluate("localStorage.getItem('shiftverse-v1')")
+            page.close();page=new_page();load(saved)
+    load()
+    assert page.locator('#levels button').count()==10
+    assert page.locator('#levels button:disabled').count()==9
+    page.locator('#startBtn').click()
+    # Use virtual browser time for reproducible actual keyboard input.
+    def advance(ms): page.clock.run_for(ms)
+    def move(ms):
+        page.keyboard.down('d');advance(ms);page.keyboard.up('d');advance(180)
+    advance(100)
+    move(560)
+    assert page.locator('#fragments').inner_text().startswith('1 / 2'),page.locator('#fragments').inner_text()
+    page.locator('[data-reality="1"]').click();advance(1200)
+    assert page.locator('#reality').inner_text()=='INVERSE'
+    move(1020)
+    assert page.locator('#fragments').inner_text().startswith('2 / 2'),page.locator('#fragments').inner_text()
+    page.locator('[data-reality="0"]').click();advance(1200)
+    move(1300)
+    assert page.locator('#room').inner_text().startswith('02'),page.locator('#room').inner_text()
+    saved=page.evaluate("JSON.parse(localStorage.getItem('shiftverse-v1'))")
+    assert saved['unlocked']==1 and saved['records']['0']['deaths']==0,saved
+    page.locator('#musicBtn').click();page.locator('#contrastBtn').click();page.locator('#motionBtn').click()
+    reload();advance(100)
+    assert page.locator('#musicBtn').inner_text()=='Music off'
+    assert page.locator('#contrastBtn').inner_text()=='Contrast high'
+    assert page.locator('#motionBtn').inner_text()=='Motion reduced'
+    assert page.locator('#levels button:disabled').count()==8
+    assert page.locator('#levels button').first.locator('.record').count()==1
+    # Preview unlocked relay room to verify the complete UI plumbing.
+    page.evaluate("localStorage.setItem('shiftverse-v1',JSON.stringify({...JSON.parse(localStorage.getItem('shiftverse-v1')),unlocked:7}))")
+    reload();advance(100)
+    page.locator('#levels button').nth(5).click();advance(100)
+    assert page.locator('#relays').inner_text()=='0 / 2 relays'
+    move(500)
+    assert page.locator('#fragments').inner_text().startswith('1 / 3')
+    page.locator('[data-reality="2"]').click();advance(200)
+    assert page.locator('#relays').inner_text()=='1 / 2 relays'
+    assert page.locator('[role=progressbar]').get_attribute('aria-valuenow')=='40'
+    page.keyboard.press('r');advance(100)
+    assert page.locator('#relays').inner_text()=='0 / 2 relays'
+    # Phase echo: open a pressure gate using actual keyboard input, then recall.
+    page.evaluate("localStorage.setItem('shiftverse-v1',JSON.stringify({...JSON.parse(localStorage.getItem('shiftverse-v1')),unlocked:9}))")
+    reload();advance(100)
+    page.locator('#levels button').nth(8).click();advance(100)
+    assert page.locator('#echoState').inner_text()=='Echo ready'
+    move(620)
+    page.keyboard.press('e');advance(100)
+    assert page.locator('#echoState').inner_text()=='Echo anchored'
+    page.locator('[data-reality="1"]').click();advance(1200)
+    move(720)
+    assert page.locator('#fragments').inner_text().startswith('2 / 3'),page.locator('#fragments').inner_text()
+    page.keyboard.press('e');advance(100)
+    assert page.locator('#echoState').inner_text()=='Echo ready'
+    assert not errors,errors
+    print('Browser integration passed ('+('real origin' if url else 'simulated storage')+'): room completion, records, settings, direct selection, relay, progress, reset and phase echo.')
+    browser.close()
