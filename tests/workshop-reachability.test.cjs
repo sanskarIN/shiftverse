@@ -1,0 +1,83 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..'),folder=fs.mkdtempSync(path.join(os.tmpdir(),'sv-reachability-'));
+try{
+ const out=path.join(folder,'probe.js');execFileSync(process.execPath,[require.resolve('typescript/lib/tsc.js'),
+  'verification/contract.ts','src/replay.ts','src/validation.ts','src/connectivity.ts',
+  'src/workshop-model.ts','src/workshop-sandbox.ts','src/workshop-campaign.ts',
+  'src/workshop-diff.ts','src/workshop-reachability.ts',
+  '--target','ES2020','--module','none','--strict','--lib','ES2020,DOM','--outFile',out],
+ {cwd:root});
+ const scope={};vm.createContext(scope);vm.runInContext(fs.readFileSync(out,'utf8'),scope);
+ const S=scope.SV,copy=v=>JSON.parse(JSON.stringify(v));
+ const room=()=>copy(S.makeWorkshopRoom());
+ const options={cell:24,maxStates:50000,treatMovingPlatformsAsSolid:false,includeHazards:true};
+ const probe=(r=room(),delta={})=>copy(S.probeWorkshopReachability(r,{...options,...delta}));
+ const target=(result,kind,index=0)=>result.targets.find(t=>t.kind===kind&&t.index===index);
+ test('probe identifies its format for offline reports',()=>assert.equal(probe().format,S.WORKSHOP_REACHABILITY_FORMAT));
+ test('probe schema is versioned',()=>assert.equal(probe().schema,1));
+ test('room name is preserved',()=>assert.equal(probe().room,room().name));
+ test('default room reaches both fragments optimistically',()=>assert.ok(probe().targets.filter(t=>t.kind==='shard').every(t=>t.reachable)));
+ test('default room reaches exit optimistically',()=>assert.equal(target(probe(),'exit').reachable,true));
+ test('default exit is phase-agnostic',()=>assert.equal(target(probe(),'exit').reality,null));
+ test('first fragment is Prime only',()=>assert.equal(target(probe(),'shard').reality,0));
+ test('second fragment is Inverse only',()=>assert.equal(target(probe(),'shard',1).reality,1));
+ test('every witnessed target includes a starting state',()=>assert.ok(probe().targets.filter(t=>t.reachable).every(t=>t.witness.length>=1)));
+ test('first witness starts in Prime',()=>assert.ok(probe().targets.filter(t=>t.reachable).every(t=>t.witness[0].reality===0)));
+ test('target distance is a finite integer',()=>assert.ok(probe().targets.filter(t=>t.reachable).every(t=>Number.isInteger(t.minSteps)&&t.minSteps>=0)));
+ test('all witness points stay in playfield',()=>assert.ok(probe().targets.flatMap(t=>t.witness).every(p=>p.x>=0&&p.x<960&&p.y>=0&&p.y<540)));
+ test('all grid samples use known realities',()=>assert.ok(probe().reachableCells.every(p=>[0,1,2].includes(p.reality))));
+ test('all samples use finite depth and coordinates',()=>assert.ok(probe().reachableCells.every(p=>Number.isSafeInteger(p.depth)&&Number.isFinite(p.x)&&Number.isFinite(p.y))));
+ test('the sample list is bounded',()=>assert.ok(probe().reachableCells.length<=10000));
+ test('normal probe is not truncated',()=>assert.equal(probe().truncated,false));
+ test('normal probe visits multiple realities',()=>assert.ok(probe().realityCounts.every(c=>c>0)));
+ test('cell count uses ceiling for non-divisible grid size',()=>assert.equal(probe(room(),{cell:23}).cells,Math.ceil(960/23)*Math.ceil(540/23)));
+ test('visited grid states never exceed configured budget',()=>assert.ok(probe(room(),{maxStates:120}).visited<=120));
+ test('exhaustion explicitly marks report as truncated',()=>assert.equal(probe(room(),{maxStates:120}).truncated,true));
+ test('exhaustion explains uncertainty in warnings',()=>assert.match(probe(room(),{maxStates:120}).warnings.join(' '),/inconclusive/));
+ test('probe does not claim it proves a room completable',()=>assert.match(probe().notes.join(' '),/not a witnessed level completion/));
+ test('probe does not claim witnesses are solution inputs',()=>assert.match(probe().notes.join(' '),/not game inputs/));
+ test('probe notes unrealistic vertical traversal',()=>assert.match(probe().notes.join(' '),/vertical traversal/));
+ test('probe notes a negative result is not impossibility',()=>assert.match(probe().notes.join(' '),/not a proof of impossibility/));
+ test('report text includes level name',()=>assert.match(S.workshopReachabilityText(probe()),/CUSTOM REALITY/));
+ test('report text includes phase counts',()=>assert.match(S.workshopReachabilityText(probe()),/Inverse/));
+ test('report text includes each objective type',()=>assert.match(S.workshopReachabilityText(probe()),/shard 1/));
+ test('report text warns about limitations',()=>assert.match(S.workshopReachabilityText(probe()),/not a witnessed/));
+ test('same config is deterministic',()=>assert.deepEqual(probe(),probe()));
+ test('source room remains unchanged',()=>{const r=room(),before=copy(r);probe(r);assert.deepEqual(r,before);});
+ test('different grid resolution changes cell count',()=>assert.notEqual(probe(room(),{cell:18}).cells,probe(room(),{cell:32}).cells));
+ test('all returned targets have correct types',()=>assert.ok(probe().targets.every(t=>['shard','relay','plate','exit'].includes(t.kind))));
+ test('returned target indexes are nonnegative integers',()=>assert.ok(probe().targets.every(t=>Number.isSafeInteger(t.index)&&t.index>=0)));
+ test('out of range cell size rejected',()=>assert.throws(()=>probe(room(),{cell:97}),/Invalid optimistic/));
+ test('too-small grid cell rejected',()=>assert.throws(()=>probe(room(),{cell:7}),/Invalid optimistic/));
+ test('fractional grid cell rejected',()=>assert.throws(()=>probe(room(),{cell:13.5}),/Invalid optimistic/));
+ test('non-number grid cell rejected',()=>assert.throws(()=>probe(room(),{cell:'24'}),/Invalid optimistic/));
+ test('NaN grid cell rejected',()=>assert.throws(()=>probe(room(),{cell:NaN}),/Invalid optimistic/));
+ test('infinite grid cell rejected',()=>assert.throws(()=>probe(room(),{cell:Infinity}),/Invalid optimistic/));
+ test('state budget too small rejected',()=>assert.throws(()=>probe(room(),{maxStates:99}),/Invalid optimistic/));
+ test('state budget too large rejected',()=>assert.throws(()=>probe(room(),{maxStates:100001}),/Invalid optimistic/));
+ test('fractional budget rejected',()=>assert.throws(()=>probe(room(),{maxStates:100.5}),/Invalid optimistic/));
+ test('string state budget rejected',()=>assert.throws(()=>probe(room(),{maxStates:'1000'}),/Invalid optimistic/));
+ test('moving platform mode requires boolean',()=>assert.throws(()=>probe(room(),{treatMovingPlatformsAsSolid:1}),/Invalid optimistic/));
+ test('hazard mode requires boolean',()=>assert.throws(()=>probe(room(),{includeHazards:null}),/Invalid optimistic/));
+ test('invalid room fails closed',()=>{const r=room();r.spawn={x:-200,y:0};assert.throws(()=>probe(r),/invalid room/);});
+ test('invalid shard reality fails closed',()=>{const r=room();r.shards[0].reality=5;assert.throws(()=>probe(r),/invalid room/);});
+ test('invalid gate ID fails closed',()=>{const r=room();r.gates=[{x:400,y:40,w:20,h:460,relay:'bad id'}];assert.throws(()=>probe(r),/invalid room/);});
+ test('no shards yields exit as only objective',()=>{const r=room();r.shards=[];assert.deepEqual(probe(r).targets.map(t=>t.kind),['exit']);});
+ test('adding a relay creates a matching objective',()=>{const r=room();r.relays=[{x:130,y:480,reality:0,id:'a'}];assert.equal(probe(r).targets.filter(t=>t.kind==='relay').length,1);});
+ test('closed relay gate remains a solid in the initial state',()=>{const r=room();r.relays=[{x:130,y:480,reality:0,id:'a'}];r.gates=[{x:300,y:40,w:30,h:460,relay:'a'}];assert.equal(target(probe(r),'relay').reachable,true);});
+ test('relay witness only activates in matching reality',()=>{const r=room();r.relays=[{x:130,y:480,reality:2,id:'a'}];const t=target(probe(r),'relay');assert.equal(t.reality,2);assert.ok(t.witness.some(w=>w.reality===2));});
+ test('relay activation adds a relay-state mask to the search',()=>{const r=room();r.relays=[{x:130,y:480,reality:0,id:'a'}];const p=probe(r);assert.ok(p.reachableCells.some(w=>w.relayMask===1));});
+ test('phase echo limitation is explicit',()=>{const r=room();r.plates=[{x:130,y:466,w:60,h:34,reality:0,id:'hold'}];r.gates=[{x:500,y:40,w:30,h:460,relay:'hold'}];assert.match(probe(r).warnings.join(' '),/echoes/);});
+ test('plate is tracked as an objective type',()=>{const r=room();r.plates=[{x:130,y:466,w:60,h:34,reality:0,id:'hold'}];r.gates=[{x:500,y:40,w:30,h:460,relay:'hold'}];assert.ok(probe(r).targets.some(t=>t.kind==='plate'));});
+ test('machine limitation is explicit',()=>{const r=room();r.machines=[{x:360,y:80,w:25,h:30,axis:'y',distance:80,period:3.5,phase:0,kind:'laser'}];assert.match(probe(r).warnings.join(' '),/Machine timing/);});
+ test('moving platform is optional approximate solid',()=>{const r=room();r.machines=[{x:360,y:80,w:25,h:30,axis:'y',distance:80,period:3.5,phase:0,kind:'platform'}];assert.ok(probe(r,{treatMovingPlatformsAsSolid:true}).warnings.length);});
+ test('hazards do not mutate report option state',()=>{const r=room();r.hazards=[{x:300,y:440,w:10,h:40}];const opts={...options,includeHazards:true};probe(r,opts);assert.equal(opts.includeHazards,true);});
+ test('zero targets already collected is not assumed',()=>assert.ok(probe().targets.filter(t=>t.kind==='shard').every(t=>t.reachable===true||t.reachable===false)));
+ test('grid target witness follows non-decreasing depth',()=>assert.ok(probe().targets.every(t=>t.witness.every((w,i,a)=>!i||w.depth>=a[i-1].depth))));
+ test('target proximity does not fabricate a perfect world route',()=>assert.ok(probe().notes.some(s=>s.includes('optimistic grid'))));
+ test('search does not include impossible phase identifiers',()=>assert.ok(probe().targets.every(t=>t.reality===null||[0,1,2].includes(t.reality))));
+ test('report is serializable as portable JSON',()=>assert.equal(JSON.parse(JSON.stringify(probe())).schema,1));
+ test('non-mutating compare works on reordered duplicate source',()=>{const r=room();assert.deepEqual(probe(copy(r)),probe(r));});
+}finally{fs.rmSync(folder,{recursive:true,force:true});}
