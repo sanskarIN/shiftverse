@@ -4,14 +4,14 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { runTypeScript } = require('../scripts/tsc.cjs');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shiftverse-support-'));
 const output = path.join(tmp, 'support.js');
 try {
-  execFileSync(process.platform === 'win32' ? 'tsc.cmd' : 'tsc', [
+  runTypeScript([
     'src/engine.ts', 'src/support.ts', '--target', 'ES2020', '--module', 'none', '--strict', '--outFile', output
-  ], {shell: process.platform === 'win32'});
+  ]);
   const sandbox = {};
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(output, 'utf8'), sandbox);
