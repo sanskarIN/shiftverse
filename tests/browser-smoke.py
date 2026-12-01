@@ -12,6 +12,22 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_content((root/'dist/index.html').read_text())
     assert page.locator('#menu').is_visible()
+    # The launch screen is a mission dashboard, not an active gameplay HUD.
+    assert page.locator('.menu-hero').is_visible()
+    assert page.locator('.menu-rooms').is_visible()
+    assert page.locator('#levels button').count()==10
+    assert page.locator('#levels button:disabled').count()==9
+    assert page.locator('.bar').is_hidden()
+    assert page.locator('#objectiveSummary').is_hidden()
+    for width,height in [(1280,720),(1024,600)]:
+        page.set_viewport_size({'width':width,'height':height})
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert page.locator('.stage').evaluate('(e)=>e.getBoundingClientRect().bottom <= innerHeight + 1')
+        assert page.locator('#overlay').evaluate('(e)=>e.scrollHeight <= e.clientHeight + 1')
+        assert page.locator('#startBtn').evaluate('(e)=>e.getBoundingClientRect().height >= 44')
+        assert page.locator('#levels button').last.evaluate(
+            '(e)=>e.getBoundingClientRect().bottom <= document.querySelector(".stage").getBoundingClientRect().bottom')
+    page.set_viewport_size({'width':1280,'height':850})
     assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
     page.locator('#expandBtn').click()
     assert page.locator('body').evaluate('(node)=>node.classList.contains("expanded")')
@@ -28,6 +44,8 @@ with sync_playwright() as p:
     assert page.locator('#importBtn').is_disabled()
     assert page.locator('#exportBtn').is_enabled()
     assert not page.locator('#overlay').is_visible()
+    assert page.locator('.bar').is_visible()
+    assert page.locator('#objectiveSummary').is_visible()
     assert 'PRIME 1 fragment' in page.locator('#objectiveSummary').inner_text()
     page.keyboard.press('f')
     assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
@@ -74,7 +92,14 @@ with sync_playwright() as p:
         raise SystemExit(0)
     mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
     mobile.on('pageerror', lambda error: errors.append(str(error)))
-    mobile.set_content((root/'dist/index.html').read_text());mobile.locator('#startBtn').tap()
+    mobile.set_content((root/'dist/index.html').read_text())
+    for width,height in [(390,844),(320,568)]:
+        mobile.set_viewport_size({'width':width,'height':height})
+        assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert mobile.locator('#startBtn').evaluate('(e)=>e.getBoundingClientRect().bottom <= innerHeight')
+        assert mobile.locator('#overlay').evaluate('(e)=>e.scrollHeight <= e.clientHeight + 1')
+    mobile.set_viewport_size({'width':390,'height':844})
+    mobile.locator('#startBtn').tap()
     assert mobile.locator('[data-control="ShiftLeft"]').is_visible()
     mobile.locator('[data-control="ShiftLeft"]').tap(); mobile.wait_for_timeout(100)
     assert mobile.locator('#reality').inner_text()=='INVERSE'
