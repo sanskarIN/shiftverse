@@ -2,6 +2,10 @@
 
 This is a checklist for maintainers; it is not evidence that any individual release or competition submission is complete.
 
+## v1.0.0 release scope
+
+The first stable release covers the ten-room campaign. Advanced Workshop tooling remains experimental. Keep the existing save schema and runtime mechanics compatible with v0.6.0. Use tag `v1.0.0` only after verifying the exact main commit, browser checks and package manifest; release creation and jam submission are distinct manual publishing steps.
+
 ## Release prerequisites
 
 - [ ] Confirm the planned commit is on `main` and the correct version is displayed in the build.

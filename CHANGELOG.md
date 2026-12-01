@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 — Game Off 2026 Edition (2026-12-01)
+
+- Establish the first stable campaign release: ten rooms, three reality states, relays, moving machinery, and phase echoes.
+- Redesign the mission dashboard, settings, pause and victory presentation; improve compact desktop and mobile gameplay layouts and high-contrast controls.
+- Show cleared, available and locked rooms, completion progress and quick keyboard guidance; keep advanced utilities grouped away from the main campaign.
+- Preserve existing keyboard, touch and standard gamepad controls, local progress and portable save backups. No save-schema or campaign-physics changes are required for this release.
+- Include optional scene descriptions, replay tools, diagnostics and an experimental local puzzle Workshop; isolate gameplay shortcuts from text editing and synchronize Workshop initialization.
+- Strengthen release checks with deterministic packaging, independent byte-for-byte HTML archive verification, commit-bound SHA-256 manifests and cross-browser regression coverage.
+- Keep accurate creator and AI-assistance credits. Public release, human playtesting and jam submission require separate verification.
+
 ## 0.6.0 — Player clarity, fresh-start safety and documentation (2026-11-29)
 
 - Add phase-aware remaining-objectives summary so players can identify missing fragments, relays and phase-echo plate work without opening a full spoiler hint.
