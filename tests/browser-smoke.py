@@ -2,6 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import os
+import json
 root = Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
     engine=os.environ.get('BROWSER','chromium')
@@ -12,6 +13,8 @@ with sync_playwright() as p:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_content((root/'dist/index.html').read_text())
     assert page.locator('#menu').is_visible()
+    version=json.loads((root/'package.json').read_text())['version']
+    expect(page.locator('footer .version')).to_have_text(f'v{version} · MIT · AI-assisted development')
     # The launch screen is a mission dashboard, not an active gameplay HUD.
     assert page.locator('.menu-hero').is_visible()
     assert page.locator('.menu-rooms').is_visible()

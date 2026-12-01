@@ -4,6 +4,8 @@ A free, single-player 2D puzzle-platformer for GitHub Game Off 2026 (theme: SHIF
 
 ## Play
 
+**v1.0.0 — Game Off Edition.** The stable campaign contains ten rooms, three realities, local progress and optional advanced tools. [Play on GitHub Pages](https://sanskarin.github.io/shiftverse/). The public site may serve the previous version until the release deployment completes.
+
 Open `dist/index.html` from a build, or host it on a static web server. No backend, account, network assets, or runtime dependencies are required. The browser build is self-contained. On touch devices, use the on-screen controls. The **Expand playfield** button or **F** key widens the canvas layout without requiring fullscreen permission. The objective summary lists remaining fragments by reality and outstanding relay/echo work.
 
 | Action | Keyboard |
@@ -27,7 +29,9 @@ The **Transfer your progress** section exports a small, versioned JSON save to t
 
 ## Build and test
 
-Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScript compilation followed by deterministic tests). `npm run build` produces a single-file `dist/index.html`. Serve the `dist` directory or upload its index as an HTML5 game. Optional desktop/mobile Chromium smoke test: install Python Playwright and run `python tests/browser-smoke.py` with a Chromium executable available (`CHROMIUM` environment variable, or Playwright-managed Chromium). `python tests/hosted-smoke.py` checks UI progression, preferences, and records using simulated storage by default. Set `SHIFTVERSE_TEST_URL` to a real served build to verify actual origin storage. CI runs both Chromium scripts, real-origin persistence, Firefox and WebKit desktop smoke tests, and creates an itch.io ZIP artifact. A live deployment remains to be verified.
+Requires Node.js 22 and npm. `npm install`, then `npm run check` (strict TypeScript compilation followed by deterministic tests). `npm run build` produces a single-file `dist/index.html`. Serve the `dist` directory or upload its index as an HTML5 game. Optional desktop/mobile Chromium smoke test: install Python Playwright and run `python tests/browser-smoke.py` with a Chromium executable available (`CHROMIUM` environment variable, or Playwright-managed Chromium). `python tests/hosted-smoke.py` checks UI progression, preferences, and records using simulated storage by default. Set `SHIFTVERSE_TEST_URL` to a real served build to verify actual origin storage. CI runs both Chromium scripts, real-origin persistence, Firefox and WebKit desktop smoke tests, and creates an independently verified itch.io ZIP plus a commit-bound checksum manifest. Confirm the final main-branch deployment and playtest the public game before submission.
+
+The launch screen distinguishes cleared, available and locked rooms and shows campaign progress. Optional replay analysis, diagnostics, performance tools and the experimental local Workshop are grouped under **Advanced tools & Workshop**. The stable release designation applies to the campaign; the Workshop remains experimental. Existing save backups and local progress retain their schema.
 
 ## Documentation
 
@@ -43,7 +47,7 @@ See the [docs directory](docs/README.md) for the player guide, architecture and 
 
 This build uses TypeScript and native Canvas 2D/Web Audio, rather than Phaser/Vite, because the development environment could not fetch npm dependencies. There is no third-party runtime code. Node's built-in test runner replaces Vitest for this version.
 
-## Campaign (v0.6.0)
+## Campaign (v1.0.0)
 
 | Room | Focus |
 | --- | --- |
@@ -64,7 +68,7 @@ Full campaign records are saved only when all ten rooms are completed in order i
 
 ## Publishing
 
-Enable GitHub Pages with GitHub Actions as the source; the supplied workflow builds, tests and deploys `dist`. On itch.io, create a free HTML game, upload a ZIP containing `index.html` at its root, mark it as playable in the browser, add the public source repository URL and submit to Game Off 2026. Do not mark this preview as final until human playtesting and hosted checks are complete.
+Enable GitHub Pages with GitHub Actions as the source; the supplied workflow builds, tests and deploys `dist`. On itch.io, create a free HTML game, upload a ZIP containing `index.html` at its root, mark it as playable in the browser, add the public source repository URL and submit to Game Off 2026. Use the ZIP and checksum manifest from the same successful main-branch workflow. The 1.0.0 source version does not by itself confirm publication or jam submission; complete human playtesting and hosted checks first.
 
 ## Credits, human contributions and AI assistance
 
