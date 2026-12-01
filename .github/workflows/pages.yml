@@ -32,14 +32,24 @@ jobs:
           trap 'kill "$server"' EXIT
           for i in {1..30}; do curl --fail --silent http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
           SHIFTVERSE_TEST_URL=http://127.0.0.1:8765/ python tests/hosted-smoke.py
-      - name: Package itch.io browser build
+      - name: Test independent release verifier
+        run: python tests/test_verify_release.py -v
+      - name: Package and independently verify itch.io browser build
         run: |
-          python -c "from zipfile import ZipFile, ZIP_DEFLATED; z=ZipFile('shiftverse-itch.zip','w',ZIP_DEFLATED); z.write('dist/index.html','index.html'); z.close()"
+          node scripts/package-itch.cjs --json
+          mv dist/shiftverse-itchio.zip shiftverse-itch.zip
+          python scripts/verify-release.py --html dist/index.html --archive shiftverse-itch.zip --manifest shiftverse-release-manifest.json --commit "$(git rev-parse HEAD)" --version "$(node -p "require('./package.json').version")"
           python -m zipfile -t shiftverse-itch.zip
       - uses: actions/upload-artifact@v4
         with:
           name: shiftverse-itch-html5
           path: shiftverse-itch.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiftverse-release-manifest
+          path: shiftverse-release-manifest.json
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

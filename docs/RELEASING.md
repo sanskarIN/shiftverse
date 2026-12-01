@@ -12,7 +12,14 @@ This is a checklist for maintainers; it is not evidence that any individual rele
 - [ ] Keyboard, touch and controller paths remain usable; test contrast/reduced motion and a narrow mobile viewport.
 - [ ] Review the in-game credits and AI-assistance disclosure for factual accuracy.
 - [ ] Source licensing and third-party asset rights are documented. Original procedural audio/graphics need no third-party asset credits; newly added external material does.
-- [ ] Export `shiftverse-itch.zip` and confirm `index.html` is at the root of the ZIP.
+- [ ] Download the `shiftverse-itch-html5` artifact, extract its inner `shiftverse-itch.zip`, and compare the archive checksum with the separate `shiftverse-release-manifest` artifact from the same successful main run.
+- [ ] Confirm the manifest's `source_commit` is the intended main commit and that `index.html` is the only root entry.
+
+## Reproducible release artifacts
+
+The workflow runs the repository's deterministic ZIP builder after the full browser suite. A separate Python verifier compares the ZIP entry byte-for-byte with `dist/index.html`, checks the standard ZIP checksum and writes the release manifest (version, checked-out Git commit, archive size and SHA-256, and HTML size and SHA-256). The manifest is a checksum record, not a signed attestation. Identical input and compression implementation produce identical ZIP bytes; different zlib versions are not assumed to produce identical compressed bytes. The ZIP and manifest are uploaded separately, and the ZIP is moved out of `dist` before Pages deployment.
+
+For a local packaging check after `npm run check`, run `node scripts/package-itch.cjs --json` and `python tests/test_verify_release.py -v`. For a release, use the CI artifact and manifest from the same successful `main` run; do not upload the outer GitHub Actions artifact ZIP to itch.io.
 
 ## GitHub Pages
 
