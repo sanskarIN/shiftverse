@@ -2508,8 +2508,8 @@ namespace SV {
       if(details.open){if(options.getMode()!=='menu'){
           details.open=false;status('Open the Workshop from the main menu.',false);return;
         }
-        renderAll();ensureFrame();
-      }else{challenge?.pause();input.reset();if(raf){cancelAnimationFrame(raf);raf=0;}}
+        renderAll();ensureFrame();details.dataset.ready='true';
+      }else{delete details.dataset.ready;challenge?.pause();input.reset();if(raf){cancelAnimationFrame(raf);raf=0;}}
     };
     details.addEventListener('toggle',onToggle);
     renderAll();

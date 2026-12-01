@@ -26,10 +26,14 @@ with sync_playwright() as p:
     page.locator('#advancedTools>summary').click()
     page.locator('.sv-workshop>summary').click()
     expect(page.locator('#svw-name')).to_be_visible()
-    page.locator('#svw-name').fill('')
-    page.locator('#svw-name').press('f')
-    page.locator('#svw-name').press('p')
-    expect(page.locator('#svw-name')).to_have_value('fp')
+    # Synchronize with the deferred initialization before typing.
+    expect(page.locator('.sv-workshop')).to_have_attribute('data-ready','true')
+    name=page.locator('#svw-name')
+    name.fill('Keyboard check ')
+    name.press('End')
+    name.press('f')
+    name.press('p')
+    expect(name).to_have_value('Keyboard check fp')
     assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
     page.locator('#advancedTools>summary').click()
     expect(page.locator('.sv-workshop')).to_have_js_property('open',False)
