@@ -358,3 +358,27 @@ test('compiled bundle consistency catches a missing game.js',()=>{
     assert.throws(()=>gate.inspectBundleConsistency(root),/Compiled dist\/game.js is missing/);
   }finally{clean(root);}
 });
+
+test('script resource audit accepts Workshop import labels, comments and templates',()=>{
+  const source=[
+    "const label='export-import';",
+    'const html='+String.fromCharCode(96)+'<button id="svw-import">Import</button>'+String.fromCharCode(96)+';',
+    "// import './not-a-module.js'",
+    "const hint=\"import('x')\";",
+    'const x=import.meta.url;'
+  ].join('\n');
+  assert.deepEqual(gate.inspectEmbeddedResources('<script>'+source+'</script>'),[]);
+});
+for(const source of [
+  "import {x} from './x.js';",
+  "export {x} from './x.js';",
+  "export * from './x.js';",
+  "import(path);",
+  "self.importScripts('worker.js');",
+  "self['importScripts']('worker.js');",
+  "import /*comment*/ ('x');"
+]){
+  test('script resource audit detects '+source,()=>{
+    assert.deepEqual(gate.inspectEmbeddedResources('<script>'+source+'</script>'),['script[static-import]']);
+  });
+}

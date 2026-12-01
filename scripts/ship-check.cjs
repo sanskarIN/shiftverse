@@ -11,6 +11,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const os=require('node:os');
 const crypto=require('node:crypto');
+const ts=require('typescript');
 const {spawnSync}=require('node:child_process');
 const BUILD_BUDGET=8*1024*1024;
 const MAX_LOG=12000;
@@ -42,6 +43,25 @@ function validateCheckout(input){
   return {root,version:typeof manifest.version==='string'?manifest.version:'unknown',tsconfig};
 }
 function sha256(bytes){return crypto.createHash('sha256').update(bytes).digest('hex');}
+/** Inspect actual JavaScript syntax, not comments, strings or HTML templates. */
+function hasScriptImport(source){
+  const file=ts.createSourceFile('embedded.js',source,ts.ScriptTarget.Latest,false,ts.ScriptKind.JS);
+  function visit(node){
+    if(ts.isImportDeclaration(node)||
+       ts.isExportDeclaration(node)&&!!node.moduleSpecifier||
+       ts.isImportEqualsDeclaration(node)&&ts.isExternalModuleReference(node.moduleReference))return true;
+    if(ts.isCallExpression(node)){
+      const callee=node.expression;
+      if(callee.kind===ts.SyntaxKind.ImportKeyword||
+         ts.isIdentifier(callee)&&callee.text==='importScripts'||
+         ts.isPropertyAccessExpression(callee)&&callee.name.text==='importScripts'||
+         ts.isElementAccessExpression(callee)&&ts.isStringLiteral(callee.argumentExpression)&&callee.argumentExpression.text==='importScripts')return true;
+    }
+    return !!ts.forEachChild(node,child=>visit(child)||undefined);
+  }
+  return visit(file);
+}
+
 /**
  * Report resource references that make a purported single-file HTML5 game
  * depend on additional files. This is a static safety net, not a guarantee
@@ -92,7 +112,7 @@ function inspectEmbeddedResources(html){
   // Static ES module imports require a separate file. Other network APIs
   // (fetch/WebSocket/dynamic URLs) must be checked by browser network audits.
   for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)){
-    if(/\bimportScripts\s*\(|\bimport\s*(?:\(\s*['"`]|['"`])/i.test(match[1]))
+    if(hasScriptImport(match[1]))
       findings.push('script[static-import]');
   }
   return [...new Set(findings)];
