@@ -1,6 +1,6 @@
 """Optional local smoke test: Python Playwright and Chromium required."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import os
 root = Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
@@ -77,18 +77,19 @@ with sync_playwright() as p:
       Object.defineProperty(navigator,'getGamepads',{configurable:true,
         value:()=>[window.__fakePad]});
     }''')
-    page.wait_for_timeout(100)
-    assert 'Controller connected' in page.locator('#controllerStatus').inner_text()
-    page.evaluate('window.__fakePad.buttons[5].pressed=true');page.wait_for_timeout(100)
-    assert page.locator('#reality').inner_text()=='CHRONO'
-    page.evaluate('window.__fakePad.buttons[5].pressed=false');page.wait_for_timeout(50)
-    page.evaluate('window.__fakePad.buttons[9].pressed=true');page.wait_for_timeout(100)
-    assert page.locator('#pause').is_visible()
-    page.evaluate('window.__fakePad.buttons[9].pressed=false');page.wait_for_timeout(50)
+    expect(page.locator('#controllerStatus')).to_contain_text('Controller connected', timeout=5000)
+    page.evaluate('window.__fakePad.buttons[5].pressed=true')
+    expect(page.locator('#reality')).to_have_text('CHRONO', timeout=5000)
+    page.evaluate('''() => { window.__fakePad.buttons[5].pressed=false;
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }''')
+    page.evaluate('window.__fakePad.buttons[9].pressed=true')
+    expect(page.locator('#pause')).to_be_visible(timeout=5000)
+    page.evaluate('''() => { window.__fakePad.buttons[9].pressed=false;
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }''')
     page.locator('#resumeBtn').click()
-    page.keyboard.press('r');page.wait_for_timeout(100)
-    assert page.locator('#fragments').inner_text().startswith('0 / 2')
-    assert page.locator('#reality').inner_text()=='PRIME'
+    page.keyboard.press('r')
+    expect(page.locator('#fragments')).to_contain_text('0 / 2', timeout=5000)
+    expect(page.locator('#reality')).to_have_text('PRIME', timeout=5000)
     page.locator('#muteBtn').click();assert page.locator('#muteBtn').inner_text()=='Sound off'
     page.wait_for_timeout(100)
     if os.environ.get('SCREENSHOT'):page.screenshot(path=os.environ['SCREENSHOT'])
@@ -108,8 +109,8 @@ with sync_playwright() as p:
     mobile.set_viewport_size({'width':390,'height':844})
     mobile.locator('#startBtn').tap()
     assert mobile.locator('[data-control="ShiftLeft"]').is_visible()
-    mobile.locator('[data-control="ShiftLeft"]').tap(); mobile.wait_for_timeout(100)
-    assert mobile.locator('#reality').inner_text()=='INVERSE'
+    mobile.locator('[data-control="ShiftLeft"]').tap()
+    expect(mobile.locator('#reality')).to_have_text('INVERSE', timeout=5000)
     assert not errors,errors
     assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
     print('Chromium desktop + mobile viewport smoke checks passed; no uncaught page errors.')
