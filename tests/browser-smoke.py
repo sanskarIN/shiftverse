@@ -28,6 +28,10 @@ with sync_playwright() as p:
         assert page.locator('#levels button').last.evaluate(
             '(e)=>e.getBoundingClientRect().bottom <= document.querySelector(".stage").getBoundingClientRect().bottom')
     page.set_viewport_size({'width':1280,'height':850})
+    standard_width=page.locator('.stage').bounding_box()['width']
+    page.locator('#expandBtn').click()
+    assert page.locator('.stage').bounding_box()['width'] > standard_width
+    page.locator('#expandBtn').click()
     assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
     page.locator('#expandBtn').click()
     assert page.locator('body').evaluate('(node)=>node.classList.contains("expanded")')
@@ -46,6 +50,9 @@ with sync_playwright() as p:
     assert not page.locator('#overlay').is_visible()
     assert page.locator('.bar').is_visible()
     assert page.locator('#objectiveSummary').is_visible()
+    page.set_viewport_size({'width':1024,'height':600})
+    assert page.locator('#game').evaluate('(e)=>e.getBoundingClientRect().bottom <= innerHeight + 1')
+    page.set_viewport_size({'width':1280,'height':850})
     assert 'PRIME 1 fragment' in page.locator('#objectiveSummary').inner_text()
     page.keyboard.press('f')
     assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
