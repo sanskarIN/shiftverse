@@ -69,6 +69,11 @@ with sync_playwright() as p:
     assert page.locator('#motionBtn').inner_text()=='Motion reduced'
     assert page.locator('#levels button:disabled').count()==8
     assert page.locator('#levels button').first.locator('.record').count()==1
+    assert page.locator('#campaignProgressText').inner_text()=='1 / 10 cleared'
+    assert page.locator('#campaignProgress').evaluate('(e)=>e.value')==1
+    assert page.locator('#levels button').first.get_attribute('data-status')=='cleared'
+    assert page.locator('#levels button').nth(1).get_attribute('data-status')=='next'
+    assert 'completed' in page.locator('#levels button').first.get_attribute('aria-label')
     # Back up the user's progress, then verify rejecting an invalid restore is non-destructive.
     page.locator('.backup summary').click()
     with page.expect_download() as info:
@@ -169,6 +174,9 @@ with sync_playwright() as p:
     assert page.locator('#campaignBest').inner_text().startswith('Complete all ten rooms')
     reset_save=json.loads(page.evaluate("localStorage.getItem('shiftverse-v1')"))
     assert reset_save['unlocked']==0 and reset_save['records']=={}
+    assert page.locator('#campaignProgressText').inner_text()=='0 / 10 cleared'
+    assert page.locator('#campaignProgress').evaluate('(e)=>e.value')==0
+    assert page.locator('#levels button[data-status=locked]').count()==9
     reload();advance(100)
     assert page.locator('#levels button:disabled').count()==9
     assert not errors,errors

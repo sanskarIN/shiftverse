@@ -36,6 +36,21 @@ namespace SV {
   const performancePanel=installPerformancePanel(()=>mode);
   function measuredFrame(t:number){const begin=performance.now();frame(t);performancePanel.frame(t,performance.now()-begin);}
   installWorkshop({getMode:()=>mode,createGame:index=>new Game(index),campaignSize:rooms.length});
+  // Preserve each utility's independent state and controls while keeping the main campaign uncluttered.
+  const advanced=$('advancedTools') as HTMLDetailsElement;
+  for(const selector of ['.blueprint-tool','.replay-lab','.issue-reporter','#performancePanel','.sv-workshop']){
+    const panel=document.querySelector(selector);
+    if(panel)advanced.append(panel);
+  }
+  advanced.addEventListener('toggle',()=>{
+    if(!advanced.open)advanced.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(panel=>panel.open=false);
+  });
+  /** Text entry and native form controls must never act as game shortcuts. */
+  function ownsKeyboard(e:Event):boolean {
+    const target=e.target;
+    return target instanceof Element && !!target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]');
+  }
+  window.addEventListener('focusin',e=>{if(ownsKeyboard(e))clearInput();});
   const objectives=['Recover the two fragments and reach the exit.','Collect three fragments while avoiding the scanner.','Find a path across the broken facility.','Reach fragments behind reality-exclusive barriers.','Restore four fragments and pass the scanner.','Synchronize both relays and collect the fragments.','Activate the relay on the suspended island.','Open the final seals and cross the conduit.','Use a phase echo to unlock the pressure gate.','Restore the signal and escape the facility.'];
   const transmissions=[
     '01 · Control: Technician, do you copy? The experiment split the facility into three versions.',
@@ -49,7 +64,7 @@ namespace SV {
     '09 · Research log: A phase echo can hold a position that you leave behind.',
     '10 · Control: One final alignment. Bring the signal home.'
   ];
-  function showCampaign(){const c=save.campaign;$('campaignBest').textContent=c?`Best full campaign: ${formatTime(c.seconds)} · ${c.deaths} faults · ${c.shifts} shifts`:'Complete all ten rooms in one run to set a campaign record.';}
+  function showCampaign(){const cleared=rooms.filter((_,i)=>!!save.records[i]).length;const progress=$('campaignProgress') as HTMLProgressElement;progress.max=rooms.length;progress.value=cleared;$('campaignProgressText').textContent=`${cleared} / ${rooms.length} cleared`;const c=save.campaign;$('campaignBest').textContent=c?`Best full campaign: ${formatTime(c.seconds)} · ${c.deaths} faults · ${c.shifts} shifts`:'Complete all ten rooms in one run to set a campaign record.';}
   function renderHint(){const button=$('hintBtn');button.textContent=hintOpen?'Hide clue':'Show clue';button.setAttribute('aria-expanded',String(hintOpen));$('hint').textContent=hintOpen?game.room.hint:objectives[game.level];}
   $('hintBtn').onclick=()=>{hintOpen=!hintOpen;renderHint();if(mode==='play')canvas.focus({preventScroll:true});};
   const controls=['ArrowLeft','ArrowRight','ArrowUp','Space','KeyA','KeyD','KeyW','ShiftLeft','ShiftRight','Digit1','Digit2','Digit3','KeyE'];
@@ -67,13 +82,13 @@ namespace SV {
   function setMode(m:typeof mode){mode=m;clearInput();($('resetSaveBtn') as HTMLButtonElement).disabled=m!=='menu';($('importBtn') as HTMLButtonElement).disabled=m!=='menu';$('overlay').hidden=m==='play';$('menu').hidden=m!=='menu';$('pause').hidden=m!=='pause';$('win').hidden=m!=='win';$('pauseBtn').textContent=m==='pause'?'Resume':'Pause';if(m!=='play')stopMusic();($('pauseBtn') as HTMLButtonElement).disabled=m==='menu'||m==='win';($('hintBtn') as HTMLButtonElement).disabled=m!=='play';document.querySelectorAll<HTMLButtonElement>('[data-reality]').forEach(b=>b.disabled=m!=='play');$('touchControls').hidden=m!=='play';if(m==='menu'){levels();showCampaign();}if(m==='play')canvas.focus({preventScroll:true});else $(m==='menu'?'startBtn':m==='pause'?'resumeBtn':'againBtn').focus({preventScroll:true});if(m==='win'){const full=campaignRecord(game.results);$('runType').textContent=full?'Full campaign completed':`Room replay completed · ${game.results.length} rooms`;const lines=game.results.map(r=>`${rooms[r.level].name.split(' / ')[1]} · ${formatTime(r.seconds)} · ${r.deaths} faults`);$('runBreakdown').replaceChildren(...lines.map(line=>{const item=document.createElement('li');item.textContent=line;return item;}));$('stats').textContent=`${game.deaths} restarts · ${game.shifts} shifts · ${Math.floor(game.elapsed/60)}m ${Math.floor(game.elapsed%60)}s`;}}
   function start(n=0){audioStart();game=new Game(n);lastLevel=-1;lastCollected=-1;lastReality=-1;lastRelays=-1;lastSecond=-1;noticeTime=0;hintOpen=false;particles.length=0;setMode('play');}
   const formatTime=(seconds:number)=>`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;
-  function levels(){const root=$('levels');root.replaceChildren();rooms.forEach((r,i)=>{const b=document.createElement('button');b.textContent=`${i+1} · ${r.name.split(' / ')[1]}`;const rec=save.records[i];if(rec){const detail=document.createElement('span');detail.className='record';detail.textContent=`${formatTime(rec.seconds)} · ${rec.deaths} faults`;b.append(detail);}b.disabled=i>save.unlocked;b.onclick=()=>start(i);root.append(b);});}
+  function levels(){const root=$('levels');root.replaceChildren();rooms.forEach((r,i)=>{const b=document.createElement('button');b.textContent=`${i+1} · ${r.name.split(' / ')[1]}`;const rec=save.records[i];if(rec){const detail=document.createElement('span');detail.className='record';detail.textContent=`${formatTime(rec.seconds)} · ${rec.deaths} faults`;b.append(detail);}b.disabled=i>save.unlocked;b.dataset.status=rec?'cleared':b.disabled?'locked':i===save.unlocked?'next':'available';b.setAttribute('aria-label',`${r.name}: ${rec?'completed, best '+formatTime(rec.seconds)+', '+rec.deaths+' faults':b.disabled?'locked':'available'}`);b.onclick=()=>start(i);root.append(b);});}
   function pause(){if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');}
   function restart(){if(mode==='play'||mode==='pause'){game.restart();hintOpen=false;renderHint();notice='Room restarted.';noticeTime=1.2;particles.length=0;flash=0;accumulator=0;setMode('play');}}
   /** Expand the stage without requiring fullscreen permission inside an itch.io iframe. */
   function toggleExpanded(){expanded=!expanded;document.body.classList.toggle('expanded',expanded);$('expandBtn').textContent=expanded?'Standard view':'Expand playfield';$('expandBtn').setAttribute('aria-pressed',String(expanded));}
   $('expandBtn').onclick=toggleExpanded;
-  window.addEventListener('keydown',e=>{const code=shortcutKeys.translate(e.code);if(e.ctrlKey||e.metaKey||e.altKey)return;if(code==='Space'&&document.activeElement instanceof HTMLButtonElement)return;if(controls.includes(code)&&mode==='play')e.preventDefault();if(e.repeat)return;if(code==='KeyF'&&!(e.target instanceof HTMLInputElement)){e.preventDefault();toggleExpanded();return;}if(code==='Escape'||code==='KeyP'){pause();return;}if(code==='KeyR'){restart();return;}if(mode!=='play')return;keys.add(code);if(['ArrowUp','KeyW','Space'].includes(code))pendingJump=true;if(['ShiftLeft','ShiftRight'].includes(code))pendingShift=true;if(code==='KeyE')pendingEcho=true;if(/^Digit[123]$/.test(code))selected=(Number(code.slice(-1))-1) as Reality;});
+  window.addEventListener('keydown',e=>{const code=shortcutKeys.translate(e.code);if(e.defaultPrevented||e.isComposing||ownsKeyboard(e)||e.ctrlKey||e.metaKey||e.altKey)return;if(code==='Space'&&document.activeElement instanceof HTMLButtonElement)return;if(controls.includes(code)&&mode==='play')e.preventDefault();if(e.repeat)return;if(code==='KeyF'&&!(e.target instanceof HTMLInputElement)){e.preventDefault();toggleExpanded();return;}if(code==='Escape'||code==='KeyP'){pause();return;}if(code==='KeyR'){restart();return;}if(mode!=='play')return;keys.add(code);if(['ArrowUp','KeyW','Space'].includes(code))pendingJump=true;if(['ShiftLeft','ShiftRight'].includes(code))pendingShift=true;if(code==='KeyE')pendingEcho=true;if(/^Digit[123]$/.test(code))selected=(Number(code.slice(-1))-1) as Reality;});
   window.addEventListener('keyup',e=>{keys.delete(shortcutKeys.translate(e.code));});window.addEventListener('blur',()=>{if(mode==='play')pause();else clearInput();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause();});
   const has=(...k:string[])=>k.some(x=>keys.has(x)||touch.has(x));
   document.querySelectorAll<HTMLButtonElement>('[data-control]').forEach(b=>{const k=b.dataset.control!;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch.add(k);if(k==='Space')pendingJump=true;if(k==='ShiftLeft')pendingShift=true;if(k==='KeyE')pendingEcho=true;b.classList.add('held');});const up=()=>{touch.delete(k);b.classList.remove('held');};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);});

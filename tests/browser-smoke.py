@@ -17,6 +17,22 @@ with sync_playwright() as p:
     assert page.locator('.menu-rooms').is_visible()
     assert page.locator('#levels button').count()==10
     assert page.locator('#levels button:disabled').count()==9
+    expect(page.locator('#campaignProgressText')).to_have_text('0 / 10 cleared')
+    assert page.locator('#levels button[data-status=next]').count()==1
+    assert page.locator('#levels button[data-status=locked]').count()==9
+    assert page.locator('#advancedTools .sv-workshop').count()==1
+    assert page.locator('#advancedTools .replay-lab').count()==1
+    assert page.locator('#advancedTools .sv-workshop').is_hidden()
+    page.locator('#advancedTools>summary').click()
+    page.locator('.sv-workshop>summary').click()
+    expect(page.locator('#svw-name')).to_be_visible()
+    page.locator('#svw-name').fill('')
+    page.locator('#svw-name').press('f')
+    page.locator('#svw-name').press('p')
+    expect(page.locator('#svw-name')).to_have_value('fp')
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='false'
+    page.locator('#advancedTools>summary').click()
+    expect(page.locator('.sv-workshop')).to_have_js_property('open',False)
     assert page.locator('.bar').is_hidden()
     assert page.locator('#objectiveSummary').is_hidden()
     for width,height in [(1280,720),(1024,600)]:
@@ -50,6 +66,19 @@ with sync_playwright() as p:
     assert not page.locator('#overlay').is_visible()
     assert page.locator('.bar').is_visible()
     assert page.locator('#objectiveSummary').is_visible()
+    # A text editor must not restart, pause, expand or shift the running game.
+    page.evaluate("""() => {
+      const input=document.createElement('textarea');
+      input.id='shortcut-focus-fixture';document.body.append(input);input.focus();
+    }""")
+    field=page.locator('#shortcut-focus-fixture')
+    for key in ['r','p','f','2']: field.press(key)
+    expect(field).to_have_value('rpf2')
+    assert page.locator('#overlay').is_hidden()
+    expect(page.locator('#reality')).to_have_text('PRIME')
+    assert page.locator('#expandBtn').get_attribute('aria-pressed')=='true'
+    field.evaluate('(el)=>el.remove()')
+    page.locator('#game').focus()
     page.set_viewport_size({'width':1024,'height':600})
     assert page.locator('#game').evaluate('(e)=>e.getBoundingClientRect().bottom <= innerHeight + 1')
     page.set_viewport_size({'width':1280,'height':850})
